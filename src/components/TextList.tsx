@@ -13,7 +13,7 @@ interface Props {
 }
 
 /** A titled list of texts. Shows nothing if there are none, unless it is editable. */
-export function TextList({ title, entryLabel, entries, ordered = false, onChange }: Props) {
+export const TextList = ({ title, entryLabel, entries, ordered = false, onChange }: Props) => {
   const section = useRef<HTMLElement>(null);
 
   if (entries.length === 0 && !onChange) return null;
@@ -22,7 +22,7 @@ export function TextList({ title, entryLabel, entries, ordered = false, onChange
   const List = ordered ? 'ol' : 'ul';
 
   /** Line breaks, typed or pasted, split an entry into several. */
-  function edit(index: number, value: string, cursor: number) {
+  const edit = (index: number, value: string, cursor: number) => {
     flushSync(() => onChange?.(rows.toSpliced(index, 1, ...value.split('\n'))));
     if (!value.includes('\n')) return;
     const beforeCursor = value.slice(0, cursor).split('\n');
@@ -30,7 +30,7 @@ export function TextList({ title, entryLabel, entries, ordered = false, onChange
     const position = beforeCursor.at(-1)!.length;
     input.focus();
     input.setSelectionRange(position, position);
-  }
+  };
 
   return (
     <section ref={section}>
@@ -48,4 +48,4 @@ export function TextList({ title, entryLabel, entries, ordered = false, onChange
       </List>
     </section>
   );
-}
+};

@@ -6,7 +6,7 @@ import { TokenForm } from './TokenForm';
 
 const tokenKey = 'github-token';
 
-export function RecipePage({ file }: { file: RecipeFile }) {
+export const RecipePage = ({ file }: { file: RecipeFile }) => {
   const [mode, setMode] = useState<'read' | 'edit' | 'preview'>('read');
   /** The last known saved version. Its sha is only current while editing, which always starts by loading. */
   const [saved, setSaved] = useState({ recipe: file.recipe, sha: '' });
@@ -20,15 +20,13 @@ export function RecipePage({ file }: { file: RecipeFile }) {
 
   useEffect(() => {
     if (!changed) return;
-    function warn(event: BeforeUnloadEvent) {
-      event.preventDefault();
-    }
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [changed]);
 
   /** Runs an action that needs the token, asking for one if it is missing or rejected. */
-  async function withToken(action: (token: string) => Promise<void>) {
+  const withToken = async (action: (token: string) => Promise<void>) => {
     setMessage('');
     const token = localStorage.getItem(tokenKey);
     if (!token) return setAskForToken(true);
@@ -41,18 +39,18 @@ export function RecipePage({ file }: { file: RecipeFile }) {
     } finally {
       setBusy(false);
     }
-  }
+  };
 
-  function edit() {
+  const edit = () => {
     return withToken(async (token) => {
       const loaded = await loadRecipe(file.name, token);
       setSaved(loaded);
       setDraft(loaded.recipe);
       setMode('edit');
     });
-  }
+  };
 
-  function save() {
+  const save = () => {
     return withToken(async (token) => {
       const title = saved.recipe.title;
       const commit = recipe.title === title ? `${title} bearbeiten` : `${title} umbenennen in ${recipe.title}`;
@@ -63,27 +61,27 @@ export function RecipePage({ file }: { file: RecipeFile }) {
       setMessage('Gespeichert. In etwa einer Minute ist die Änderung für alle sichtbar.');
       document.title = recipe.title;
     });
-  }
+  };
 
-  function cancel() {
+  const cancel = () => {
     if (changed && !confirm('Änderungen verwerfen?')) return;
     setDraft(saved.recipe);
     setMode('read');
     setAskForToken(false);
     setMessage('');
-  }
+  };
 
-  function submitToken(token: string) {
+  const submitToken = (token: string) => {
     localStorage.setItem(tokenKey, token);
     setAskForToken(false);
     if (mode === 'read') edit();
     else save();
-  }
+  };
 
-  function forgetToken() {
+  const forgetToken = () => {
     localStorage.removeItem(tokenKey);
     setMessage('Das Token wurde aus diesem Browser entfernt.');
-  }
+  };
 
   return (
     <main>
@@ -113,4 +111,4 @@ export function RecipePage({ file }: { file: RecipeFile }) {
       {mode === 'edit' && <button disabled={busy} onClick={forgetToken}>Token vergessen</button>}
     </main>
   );
-}
+};

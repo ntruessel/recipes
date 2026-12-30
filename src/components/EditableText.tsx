@@ -6,7 +6,7 @@ interface Props {
 }
 
 /** Plain text, or an input that looks the same. */
-export function EditableText({ value, label, onChange }: Props) {
+export const EditableText = ({ value, label, onChange }: Props) => {
   if (!onChange) return value;
   return (
     <textarea
@@ -16,4 +16,4 @@ export function EditableText({ value, label, onChange }: Props) {
       onChange={({ target }) => onChange(target.value, target.selectionStart)}
     />
   );
-}
+};

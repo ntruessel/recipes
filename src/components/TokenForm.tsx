@@ -6,7 +6,7 @@ interface Props {
   onCancel: () => void;
 }
 
-export function TokenForm({ onSubmit, onCancel }: Props) {
+export const TokenForm = ({ onSubmit, onCancel }: Props) => {
   const [token, setToken] = useState('');
   return (
     <form
@@ -38,4 +38,4 @@ export function TokenForm({ onSubmit, onCancel }: Props) {
       </div>
     </form>
   );
-}
+};

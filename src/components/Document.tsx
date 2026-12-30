@@ -15,7 +15,7 @@ interface Props {
 }
 
 /** The HTML document around every page. */
-export function Document({ title, assets, file, children }: Props) {
+export const Document = ({ title, assets, file, children }: Props) => {
   return (
     <html lang="de">
       <head>
@@ -33,4 +33,4 @@ export function Document({ title, assets, file, children }: Props) {
       </body>
     </html>
   );
-}
+};

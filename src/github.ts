@@ -35,19 +35,19 @@ export interface LoadedRecipe {
   sha: string;
 }
 
-export async function loadRecipe(name: string, token: string): Promise<LoadedRecipe> {
+export const loadRecipe = async (name: string, token: string): Promise<LoadedRecipe> => {
   const response = await request(name, token);
   const file: File = await response.json();
   return { recipe: parseRecipe(decodeBase64(file.content)), sha: file.sha };
-}
+};
 
 /** Commits the recipe, unless there is a newer version than the one with the given sha. */
-export async function saveRecipe(name: string, recipe: Recipe, sha: string, message: string, token: string) {
+export const saveRecipe = async (name: string, recipe: Recipe, sha: string, message: string, token: string) => {
   const body: SaveRequest = { message, content: encodeBase64(stringifyRecipe(recipe)), sha };
   await request(name, token, { method: 'PUT', body: JSON.stringify(body) });
-}
+};
 
-async function request(name: string, token: string, init?: RequestInit): Promise<Response> {
+const request = async (name: string, token: string, init?: RequestInit): Promise<Response> => {
   const url = `https://api.github.com/repos/${repositoryName}/contents/recipes/${encodeURIComponent(name)}.json`;
   let response: Response;
   try {
@@ -61,9 +61,9 @@ async function request(name: string, token: string, init?: RequestInit): Promise
   }
   if (!response.ok) throw describeError(response);
   return response;
-}
+};
 
-function describeError({ status, headers }: Response): GitHubError {
+const describeError = ({ status, headers }: Response): GitHubError => {
   if (status === 429 || headers.get('X-RateLimit-Remaining') === '0') {
     return new GitHubError('Zu viele Anfragen an GitHub. Versuche es später wieder.');
   }
@@ -82,13 +82,13 @@ function describeError({ status, headers }: Response): GitHubError {
     default:
       return new GitHubError(`GitHub meldet einen Fehler (${status}).`);
   }
-}
+};
 
 // The API transfers files as base64, which btoa and atob only support for bytes, not for text.
-function encodeBase64(text: string): string {
+const encodeBase64 = (text: string): string => {
   return btoa(Array.from(new TextEncoder().encode(text), (byte) => String.fromCharCode(byte)).join(''));
-}
+};
 
-function decodeBase64(base64: string): string {
+const decodeBase64 = (base64: string): string => {
   return new TextDecoder().decode(Uint8Array.from(atob(base64), (char) => char.charCodeAt(0)));
-}
+};
