@@ -86,22 +86,22 @@ export const commitRecipe = async ({ previous, next, message }: Change, token: s
 };
 
 const runsUrl = new URL(`https://api.github.com/repos/${repositoryName}/actions/runs`);
-// Without a token, GitHub answers 60 requests per hour. Deploying takes about half a minute.
+// Deploying takes about half a minute.
 const firstCheck = 15_000;
 const checkInterval = 5_000;
 const maxChecks = 30;
 
 /**
  * Waits until the site with this commit is live (true) or its deployment has failed (false).
- * Undefined if that can't be found out. The status is public, so the token needs no permission for it.
+ * Undefined if that can't be found out. The token is only sent for GitHub's higher request limit: the status is public.
  */
-export const waitForDeployment = async (commit: string): Promise<boolean | undefined> => {
+export const waitForDeployment = async (commit: string, token: string): Promise<boolean | undefined> => {
   const url = new URL(runsUrl);
   url.searchParams.set('head_sha', commit);
   await pause(firstCheck);
   for (let check = 0; check < maxChecks; check++) {
     try {
-      const response = await fetch(url, { cache: 'no-store' });
+      const response = await fetch(url, { cache: 'no-store', headers: { Authorization: `Bearer ${token}` } });
       if (!response.ok) return undefined;
       const { workflow_runs: [run] } = await response.json();
       if (run?.conclusion === 'success') return true;

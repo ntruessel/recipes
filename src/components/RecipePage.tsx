@@ -49,9 +49,9 @@ export const RecipePage = ({ file }: { file: RecipeFile }) => {
   };
 
   /** Shows that a change is saved, and updates the message once the change is live. */
-  const announce = async (commit: string, pending: Message, live: Message) => {
+  const announce = async (commit: string, token: string, pending: Message, live: Message) => {
     setMessage(pending);
-    const succeeded = await waitForDeployment(commit);
+    const succeeded = await waitForDeployment(commit, token);
     // Leaves the message alone if it was closed or replaced meanwhile.
     if (succeeded) setMessage((current) => (current === pending ? live : current));
     if (succeeded === false) {
@@ -82,7 +82,7 @@ export const RecipePage = ({ file }: { file: RecipeFile }) => {
               'Gespeichert. In etwa einer Minute erscheint das Rezept unter seiner neuen Adresse in der Liste.',
               'Gespeichert. Das Rezept ist jetzt unter seiner neuen Adresse in der Liste.',
             ];
-      announce(commit, { text: pending }, { text: live });
+      announce(commit, token, { text: pending }, { text: live });
     });
   };
 
@@ -94,6 +94,7 @@ export const RecipePage = ({ file }: { file: RecipeFile }) => {
       setMode('deleted');
       announce(
         commit,
+        token,
         { text: `«${saved.recipe.title}» wurde gelöscht und verschwindet in etwa einer Minute aus der Liste.` },
         { text: `«${saved.recipe.title}» wurde gelöscht und ist nicht mehr in der Liste.` },
       );
