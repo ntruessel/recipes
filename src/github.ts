@@ -1,4 +1,4 @@
-// Reads and commits recipe files through GitHub's GraphQL API, directly from the browser.
+// Reads and commits recipe files through GitHub's GraphQL API, directly from the browser, and follows their deployment.
 import { parseRecipe, type Recipe, stringifyRecipe } from './recipe';
 
 const owner = 'ntruessel';
@@ -50,8 +50,8 @@ interface Change {
   message: string;
 }
 
-/** Creates, changes, renames or deletes a recipe in a single commit. Never overwrites other changes. */
-export const commitRecipe = async ({ previous, next, message }: Change, token: string) => {
+/** Creates, changes, renames or deletes a recipe in a single commit, and returns its id. Never overwrites other changes. */
+export const commitRecipe = async ({ previous, next, message }: Change, token: string): Promise<string> => {
   const renamed = previous?.name !== next?.name;
   const current = previous && (await readFile(previous.name, token));
   const target = next && renamed ? await readFile(next.name, token) : undefined;
@@ -64,7 +64,7 @@ export const commitRecipe = async ({ previous, next, message }: Change, token: s
   if (target?.file) {
     throw new GitHubError('Es gibt bereits ein Rezept mit diesem Namen. Wähle einen anderen Titel.');
   }
-  await request(
+  const { createCommitOnBranch } = await request<{ createCommitOnBranch: { commit: { oid: string } } }>(
     `mutation ($input: CreateCommitOnBranchInput!) {
       createCommitOnBranch(input: $input) { commit { oid } }
     }`,
@@ -82,7 +82,40 @@ export const commitRecipe = async ({ previous, next, message }: Change, token: s
     },
     token,
   );
+  return createCommitOnBranch.commit.oid;
 };
+
+const runsUrl = new URL(`https://api.github.com/repos/${repositoryName}/actions/runs`);
+// Without a token, GitHub answers 60 requests per hour. Deploying takes about half a minute.
+const firstCheck = 15_000;
+const checkInterval = 5_000;
+const maxChecks = 30;
+
+/**
+ * Waits until the site with this commit is live (true) or its deployment has failed (false).
+ * Undefined if that can't be found out. The status is public, so the token needs no permission for it.
+ */
+export const waitForDeployment = async (commit: string): Promise<boolean | undefined> => {
+  const url = new URL(runsUrl);
+  url.searchParams.set('head_sha', commit);
+  await pause(firstCheck);
+  for (let check = 0; check < maxChecks; check++) {
+    try {
+      const response = await fetch(url, { cache: 'no-store' });
+      if (!response.ok) return undefined;
+      const { workflow_runs: [run] } = await response.json();
+      if (run?.conclusion === 'success') return true;
+      // A run is cancelled when a newer change is waiting, which then includes this one.
+      if (run?.status === 'completed') return run.conclusion === 'cancelled' ? undefined : false;
+    } catch {
+      // Offline for a moment, perhaps. The next check may work.
+    }
+    await pause(checkInterval);
+  }
+  return undefined;
+};
+
+const pause = (duration: number) => new Promise((resolve) => setTimeout(resolve, duration));
 
 const filePath = (name: string): string => `recipes/${name}.json`;
 
