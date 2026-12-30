@@ -8,3 +8,4 @@ export const homePath = sitePath('.');
 export const newRecipePath = sitePath('new/');
 export const recipePath = (name: string): string => sitePath(`${name}/`);
 export const assetPath = (fileName: string): string => sitePath(fileName);
+export const serviceWorkerPath = sitePath('service-worker.js');

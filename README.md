@@ -20,6 +20,11 @@ repository. The token needs:
 
 It is kept in the browser's local storage. Saving creates a commit on `main`.
 
+## App
+
+On Android, open the site in Chrome and choose "App installieren" (or "Zum Startbildschirm hinzufügen") from the menu.
+All recipes can be read offline. Editing needs a connection.
+
 ## Local development
 
 ```sh
