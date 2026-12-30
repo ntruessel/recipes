@@ -8,11 +8,9 @@ import type { RecipeFile } from './src/recipe';
 
 const bundleAssets = async (): Promise<Assets> => {
   const { output } = (await build()) as Rolldown.RolldownOutput;
-  const findScript = (name: string) => output.find((file) => file.type === 'chunk' && file.name === name)!.fileName;
   return {
     stylesheet: output.find((file) => file.fileName.endsWith('.css'))!.fileName,
-    script: findScript('client'),
-    offlineScript: findScript('offline'),
+    script: output.find((file) => file.type === 'chunk' && file.isEntry)!.fileName,
   };
 };
 

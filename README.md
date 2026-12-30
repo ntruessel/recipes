@@ -20,8 +20,8 @@ repository. The token needs:
 - **Permissions:** Contents: Read and write
 
 It is kept in the browser's local storage. Saving creates a commit on `main`.
-The page then follows the deployment and tells when the change is live. This needs no further permission, because the
-status of a public repository is public.
+The message about it stays when moving to another page, and follows the deployment. Once the change is live, the page
+reloads, unless you are editing. This needs no further permission, because the status of a public repository is public.
 
 ## App
 
