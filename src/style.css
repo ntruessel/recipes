@@ -104,7 +104,8 @@ textarea:focus {
 }
 
 @media (scripting: none) {
-  .actions {
+  .actions,
+  .new {
     display: none;
   }
 }

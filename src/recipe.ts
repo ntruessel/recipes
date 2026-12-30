@@ -5,7 +5,7 @@ export interface Recipe {
 }
 
 export interface RecipeFile {
-  /** File name without extension. */
+  /** File name without extension. Empty for a recipe that doesn't exist yet. */
   name: string;
   recipe: Recipe;
 }
@@ -21,6 +21,19 @@ export const parseRecipe = (json: string): Recipe => {
 };
 
 export const stringifyRecipe = (recipe: Recipe): string => `${JSON.stringify(recipe, null, 2)}\n`;
+
+/** Derives a file name from a title: "Süsse Brötchen" → "suesse-broetchen". */
+export const toFileName = (title: string): string =>
+  title
+    .toLowerCase()
+    .replaceAll('ä', 'ae')
+    .replaceAll('ö', 'oe')
+    .replaceAll('ü', 'ue')
+    .replaceAll('ß', 'ss')
+    .normalize('NFD')
+    .replace(/\p{Mark}/gu, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
 
 /** Removes surrounding spaces and empty entries. */
 export const tidyRecipe = ({ title, ingredients, steps }: Recipe): Recipe => {

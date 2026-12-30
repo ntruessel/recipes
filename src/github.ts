@@ -41,8 +41,11 @@ export const loadRecipe = async (name: string, token: string): Promise<LoadedRec
   return { recipe: parseRecipe(decodeBase64(file.content)), sha: file.sha };
 };
 
-/** Commits the recipe, unless there is a newer version than the one with the given sha. */
-export const saveRecipe = async (name: string, recipe: Recipe, sha: string, message: string, token: string) => {
+/**
+ * Commits the recipe, unless there is a newer version than the one with the given sha.
+ * Without a sha, it only creates a new file.
+ */
+export const saveRecipe = async (name: string, recipe: Recipe, sha: string | undefined, message: string, token: string) => {
   const body: SaveRequest = { message, content: encodeBase64(stringifyRecipe(recipe)), sha };
   await request(name, token, { method: 'PUT', body: JSON.stringify(body) });
 };
@@ -79,6 +82,8 @@ const describeError = ({ status, headers }: Response): GitHubError => {
         'Das Rezept wurde inzwischen auf GitHub geändert und deshalb nicht gespeichert. ' +
           'Kopiere deine Änderungen, brich ab und bearbeite die neue Version.',
       );
+    case 422:
+      return new GitHubError('Es gibt bereits ein Rezept mit diesem Namen. Wähle einen anderen Titel.');
     default:
       return new GitHubError(`GitHub meldet einen Fehler (${status}).`);
   }

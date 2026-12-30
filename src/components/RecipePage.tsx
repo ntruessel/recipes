@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react';
 import { GitHubError, loadRecipe, saveRecipe } from '../github';
-import { type RecipeFile, tidyRecipe } from '../recipe';
+import { type Recipe as RecipeData, type RecipeFile, tidyRecipe, toFileName } from '../recipe';
 import { Recipe } from './Recipe';
 import { TokenForm } from './TokenForm';
 
 const tokenKey = 'github-token';
 
 export const RecipePage = ({ file }: { file: RecipeFile }) => {
-  const [mode, setMode] = useState<'read' | 'edit' | 'preview'>('read');
+  const [name, setName] = useState(file.name);
+  const [mode, setMode] = useState<'read' | 'edit' | 'preview'>(file.name ? 'read' : 'edit');
   /** The last known saved version. Its sha is only current while editing, which always starts by loading. */
-  const [saved, setSaved] = useState({ recipe: file.recipe, sha: '' });
+  const [saved, setSaved] = useState<{ recipe: RecipeData; sha?: string }>({ recipe: file.recipe });
   const [draft, setDraft] = useState(file.recipe);
   const [busy, setBusy] = useState(false);
   const [askForToken, setAskForToken] = useState(false);
@@ -43,18 +44,24 @@ export const RecipePage = ({ file }: { file: RecipeFile }) => {
 
   const edit = () => {
     return withToken(async (token) => {
-      const loaded = await loadRecipe(file.name, token);
+      const loaded = await loadRecipe(name, token);
       setSaved(loaded);
       setDraft(loaded.recipe);
       setMode('edit');
     });
   };
 
+  const describeChange = () => {
+    if (!name) return `${recipe.title} hinzufügen`;
+    if (recipe.title === saved.recipe.title) return `${recipe.title} bearbeiten`;
+    return `${saved.recipe.title} umbenennen in ${recipe.title}`;
+  };
+
   const save = () => {
     return withToken(async (token) => {
-      const title = saved.recipe.title;
-      const commit = recipe.title === title ? `${title} bearbeiten` : `${title} umbenennen in ${recipe.title}`;
-      await saveRecipe(file.name, recipe, saved.sha, commit, token);
+      const fileName = name || toFileName(recipe.title);
+      await saveRecipe(fileName, recipe, saved.sha, describeChange(), token);
+      setName(fileName);
       setSaved({ ...saved, recipe });
       setDraft(recipe);
       setMode('read');
@@ -95,13 +102,13 @@ export const RecipePage = ({ file }: { file: RecipeFile }) => {
           {mode === 'read' && <button disabled={busy} onClick={edit}>Bearbeiten</button>}
           {mode !== 'read' && (
             <>
-              <button disabled={busy || !changed || !recipe.title} onClick={save}>Speichern</button>
+              <button disabled={busy || !changed || !toFileName(recipe.title)} onClick={save}>Speichern</button>
               {mode === 'edit' ? (
                 <button disabled={busy} onClick={() => setMode('preview')}>Vorschau</button>
               ) : (
                 <button disabled={busy} onClick={() => setMode('edit')}>Bearbeiten</button>
               )}
-              <button disabled={busy} onClick={cancel}>Abbrechen</button>
+              {name && <button disabled={busy} onClick={cancel}>Abbrechen</button>}
             </>
           )}
         </div>
