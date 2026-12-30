@@ -17,9 +17,9 @@ try {
 
   const recipes: RecipeFile[] = [];
   for (const file of await readdir('recipes')) {
-    if (!file.endsWith('.yaml')) continue;
+    if (!file.endsWith('.json')) continue;
     try {
-      recipes.push({ name: file.slice(0, -'.yaml'.length), recipe: parseRecipe(await readFile(`recipes/${file}`, 'utf8')) });
+      recipes.push({ name: file.slice(0, -'.json'.length), recipe: parseRecipe(await readFile(`recipes/${file}`, 'utf8')) });
     } catch (error) {
       throw new Error(`recipes/${file}: ${(error as Error).message}`);
     }
