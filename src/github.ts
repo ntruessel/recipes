@@ -5,6 +5,7 @@ import { parseRecipe, type Recipe, stringifyRecipe } from './recipe';
 type File = components['schemas']['content-file'];
 type SaveRequest =
   operations['repos/create-or-update-file-contents']['requestBody']['content']['application/json'];
+type DeleteRequest = operations['repos/delete-file']['requestBody']['content']['application/json'];
 
 const owner = 'ntruessel';
 const repository = 'recipes';
@@ -51,6 +52,12 @@ export const saveRecipe = async (name: string, recipe: Recipe, sha: string | und
   await request(name, token, { method: 'PUT', body: JSON.stringify(body) });
 };
 
+/** Commits the removal of the recipe, unless there is a newer version than the one with the given sha. */
+export const deleteRecipe = async (name: string, sha: string, message: string, token: string) => {
+  const body: DeleteRequest = { message, sha };
+  await request(name, token, { method: 'DELETE', body: JSON.stringify(body) });
+};
+
 const request = async (name: string, token: string, init?: RequestInit): Promise<Response> => {
   const url = new URL(`${name}.json`, recipesUrl);
   let response: Response;
@@ -80,7 +87,7 @@ const describeError = ({ status, headers }: Response): GitHubError => {
       return new GitHubError('Das Rezept wurde auf GitHub nicht gefunden, oder das Token hat keinen Zugriff darauf.', true);
     case 409:
       return new GitHubError(
-        'Das Rezept wurde inzwischen auf GitHub geändert und deshalb nicht gespeichert. ' +
+        'Das Rezept wurde inzwischen auf GitHub geändert, deshalb ist nichts passiert. ' +
           'Kopiere deine Änderungen, brich ab und bearbeite die neue Version.',
       );
     case 422:

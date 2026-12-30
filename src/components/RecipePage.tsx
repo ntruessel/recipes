@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { GitHubError, loadRecipe, saveRecipe } from '../github';
+import { deleteRecipe, GitHubError, loadRecipe, saveRecipe } from '../github';
 import { type Recipe as RecipeData, type RecipeFile, tidyRecipe, toFileName } from '../recipe';
 import { homePath } from '../urls';
 import { Recipe } from './Recipe';
@@ -7,17 +7,21 @@ import { TokenForm } from './TokenForm';
 
 const tokenKey = 'github-token';
 
+type Action = 'edit' | 'save' | 'remove';
+
 export const RecipePage = ({ file }: { file: RecipeFile }) => {
   const [name, setName] = useState(file.name);
-  const [mode, setMode] = useState<'read' | 'edit' | 'preview'>(file.name ? 'read' : 'edit');
+  const [mode, setMode] = useState<'read' | 'edit' | 'preview' | 'deleted'>(file.name ? 'read' : 'edit');
   /** The last known saved version. Its sha is only current while editing, which always starts by loading. */
   const [saved, setSaved] = useState<{ recipe: RecipeData; sha?: string }>({ recipe: file.recipe });
   const [draft, setDraft] = useState(file.recipe);
   const [busy, setBusy] = useState(false);
-  const [askForToken, setAskForToken] = useState(false);
+  /** What to do once the user has entered a token. */
+  const [waitingForToken, setWaitingForToken] = useState<Action>();
   const [message, setMessage] = useState('');
 
   const recipe = tidyRecipe(draft);
+  const editable = mode === 'edit' && !busy;
   const changed = JSON.stringify(recipe) !== JSON.stringify(saved.recipe);
 
   useEffect(() => {
@@ -27,24 +31,29 @@ export const RecipePage = ({ file }: { file: RecipeFile }) => {
     return () => window.removeEventListener('beforeunload', warn);
   }, [changed]);
 
+  // Messages and the token form are at the top, but some buttons are below the recipe.
+  useEffect(() => {
+    if (message || waitingForToken) window.scrollTo(0, 0);
+  }, [message, waitingForToken]);
+
   /** Runs an action that needs the token, asking for one if it is missing or rejected. */
-  const withToken = async (action: (token: string) => Promise<void>) => {
+  const withToken = async (action: Action, run: (token: string) => Promise<void>) => {
     setMessage('');
     const token = localStorage.getItem(tokenKey);
-    if (!token) return setAskForToken(true);
+    if (!token) return setWaitingForToken(action);
     setBusy(true);
     try {
-      await action(token);
+      await run(token);
     } catch (error) {
       setMessage((error as Error).message);
-      if (error instanceof GitHubError && error.tokenRejected) setAskForToken(true);
+      if (error instanceof GitHubError && error.tokenRejected) setWaitingForToken(action);
     } finally {
       setBusy(false);
     }
   };
 
   const edit = () => {
-    return withToken(async (token) => {
+    return withToken('edit', async (token) => {
       const loaded = await loadRecipe(name, token);
       setSaved(loaded);
       setDraft(loaded.recipe);
@@ -59,7 +68,7 @@ export const RecipePage = ({ file }: { file: RecipeFile }) => {
   };
 
   const save = () => {
-    return withToken(async (token) => {
+    return withToken('save', async (token) => {
       const fileName = name || toFileName(recipe.title);
       await saveRecipe(fileName, recipe, saved.sha, describeChange(), token);
       setName(fileName);
@@ -71,19 +80,31 @@ export const RecipePage = ({ file }: { file: RecipeFile }) => {
     });
   };
 
+  const remove = () => {
+    return withToken('remove', async (token) => {
+      await deleteRecipe(name, saved.sha!, `${saved.recipe.title} löschen`, token);
+      setDraft(saved.recipe);
+      setMode('deleted');
+      setMessage(`«${saved.recipe.title}» wurde gelöscht und verschwindet in etwa einer Minute aus der Liste.`);
+    });
+  };
+
   const cancel = () => {
     if (changed && !confirm('Änderungen verwerfen?')) return;
     setDraft(saved.recipe);
     setMode('read');
-    setAskForToken(false);
+    setWaitingForToken(undefined);
     setMessage('');
   };
 
-  const submitToken = (token: string) => {
+  const confirmRemove = () => {
+    if (confirm(`«${saved.recipe.title}» löschen?`)) remove();
+  };
+
+  const submitToken = (token: string, action: Action) => {
     localStorage.setItem(tokenKey, token);
-    setAskForToken(false);
-    if (mode === 'read') edit();
-    else save();
+    setWaitingForToken(undefined);
+    ({ edit, save, remove })[action]();
   };
 
   const forgetToken = () => {
@@ -96,12 +117,15 @@ export const RecipePage = ({ file }: { file: RecipeFile }) => {
       <nav>
         <a href={homePath}>Alle Rezepte</a>
       </nav>
-      {askForToken ? (
-        <TokenForm onSubmit={submitToken} onCancel={() => setAskForToken(false)} />
+      {waitingForToken ? (
+        <TokenForm
+          onSubmit={(token) => submitToken(token, waitingForToken)}
+          onCancel={() => setWaitingForToken(undefined)}
+        />
       ) : (
         <div className="actions">
           {mode === 'read' && <button disabled={busy} onClick={edit}>Bearbeiten</button>}
-          {mode !== 'read' && (
+          {(mode === 'edit' || mode === 'preview') && (
             <>
               <button disabled={busy || !changed || !toFileName(recipe.title)} onClick={save}>Speichern</button>
               {mode === 'edit' ? (
@@ -115,8 +139,15 @@ export const RecipePage = ({ file }: { file: RecipeFile }) => {
         </div>
       )}
       <p role="status">{message}</p>
-      {mode === 'edit' && !busy ? <Recipe recipe={draft} onChange={setDraft} /> : <Recipe recipe={recipe} />}
-      {mode === 'edit' && <button disabled={busy} onClick={forgetToken}>Token vergessen</button>}
+      {mode !== 'deleted' && (
+        <Recipe recipe={editable ? draft : recipe} onChange={editable ? setDraft : undefined} />
+      )}
+      {mode === 'edit' && (
+        <div className="actions">
+          {name && <button disabled={busy} onClick={confirmRemove}>Rezept löschen</button>}
+          <button disabled={busy} onClick={forgetToken}>Token vergessen</button>
+        </div>
+      )}
     </main>
   );
 };
