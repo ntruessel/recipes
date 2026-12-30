@@ -12,13 +12,15 @@ const assets = {
 
 const vite = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom' });
 try {
-  const { parseRecipe } = (await vite.ssrLoadModule('/src/recipe.ts')) as typeof import('./src/recipe');
+  const { checkName, parseRecipe } = (await vite.ssrLoadModule('/src/recipe.ts')) as typeof import('./src/recipe');
   const { renderSite } = (await vite.ssrLoadModule('/src/render.tsx')) as typeof import('./src/render');
 
   const recipes: RecipeFile[] = [];
   for await (const path of glob('recipes/*.json')) {
     try {
-      recipes.push({ name: basename(path, '.json'), recipe: parseRecipe(await readFile(path, 'utf8')) });
+      const name = basename(path, '.json');
+      checkName(name);
+      recipes.push({ name, recipe: parseRecipe(await readFile(path, 'utf8')) });
     } catch (error) {
       throw new Error(`${path}: ${(error as Error).message}`);
     }

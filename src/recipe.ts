@@ -35,6 +35,11 @@ export const toFileName = (title: string): string =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 
+/** Recipes share the top level of the site with the page for new recipes. */
+export const checkName = (name: string) => {
+  if (name === 'new') throw new Error('Ein Rezept kann nicht «new» heissen. Wähle einen anderen Titel.');
+};
+
 /** Removes surrounding spaces and empty entries. */
 export const tidyRecipe = ({ title, ingredients, steps }: Recipe): Recipe => {
   return { title: title.trim(), ingredients: tidyList(ingredients), steps: tidyList(steps) };

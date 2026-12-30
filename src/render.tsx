@@ -21,7 +21,7 @@ export const renderSite = (recipes: RecipeFile[], assets: Assets): Record<string
     ),
     ...Object.fromEntries(
       recipes.map((file) => [
-        `recipe/${file.name}/index.html`,
+        `${file.name}/index.html`,
         <Document title={file.recipe.title} assets={assets} file={file}>
           <RecipePage file={file} />
         </Document>,
