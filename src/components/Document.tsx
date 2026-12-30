@@ -26,18 +26,10 @@ export function Document({ title, assets, recipe, children }: Props) {
         <link rel="stylesheet" href={import.meta.env.BASE_URL + assets.stylesheet} />
       </head>
       <body>
-        <div id="root">{children}</div>
-        {recipe && (
-          <>
-            <script
-              id="recipe"
-              type="application/json"
-              // Escaping "<" keeps a text like "</script>" from ending the element.
-              dangerouslySetInnerHTML={{ __html: JSON.stringify(recipe).replaceAll('<', '\\u003c') }}
-            />
-            <script type="module" src={import.meta.env.BASE_URL + assets.script} />
-          </>
-        )}
+        <div id="root" data-recipe={recipe && JSON.stringify(recipe)}>
+          {children}
+        </div>
+        {recipe && <script type="module" src={import.meta.env.BASE_URL + assets.script} />}
       </body>
     </html>
   );

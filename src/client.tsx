@@ -2,5 +2,5 @@
 import { hydrateRoot } from 'react-dom/client';
 import { RecipePage } from './components/RecipePage';
 
-const recipe = JSON.parse(document.getElementById('recipe')!.textContent!);
-hydrateRoot(document.getElementById('root')!, <RecipePage recipe={recipe} />);
+const root = document.getElementById('root')!;
+hydrateRoot(root, <RecipePage recipe={JSON.parse(root.dataset.recipe!)} />);
