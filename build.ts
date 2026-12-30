@@ -5,7 +5,10 @@ import { build, createServer, type Rolldown } from 'vite';
 import type { RecipeFile } from './src/recipe';
 
 const { output } = (await build()) as Rolldown.RolldownOutput;
-const stylesheet = output.find((file) => file.fileName.endsWith('.css'))!.fileName;
+const assets = {
+  stylesheet: output.find((file) => file.fileName.endsWith('.css'))!.fileName,
+  script: output.find((file) => file.type === 'chunk' && file.isEntry)!.fileName,
+};
 
 const vite = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom' });
 try {
@@ -23,7 +26,7 @@ try {
   }
   recipes.sort((a, b) => a.recipe.title.localeCompare(b.recipe.title, 'de'));
 
-  for (const [path, html] of Object.entries(renderSite(recipes, stylesheet))) {
+  for (const [path, html] of Object.entries(renderSite(recipes, assets))) {
     await mkdir(dirname(`dist/${path}`), { recursive: true });
     await writeFile(`dist/${path}`, html);
   }

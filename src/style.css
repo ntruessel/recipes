@@ -47,3 +47,44 @@ ol {
   display: block;
   padding: 0.25rem 0;
 }
+
+.actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+button {
+  font: inherit;
+  padding: 0.25rem 0.75rem;
+}
+
+/* Inputs keep the look and position of the text they replace. */
+textarea {
+  display: inline-block;
+  vertical-align: top;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0.125rem;
+  outline: 0.25rem solid light-dark(#f3ece8, #2e2825);
+  background: light-dark(#f3ece8, #2e2825);
+  color: inherit;
+  font: inherit;
+  resize: none;
+  overflow: hidden;
+  field-sizing: content;
+}
+
+textarea:focus {
+  outline-color: light-dark(#a33b12, #ffa07a);
+  outline-width: 0.125rem;
+}
+
+@media (scripting: none) {
+  .actions {
+    display: none;
+  }
+}

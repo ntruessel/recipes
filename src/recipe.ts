@@ -15,11 +15,17 @@ export interface RecipeFile {
 export function parseRecipe(yaml: string): Recipe {
   const data = parse(yaml);
   if (typeof data?.title !== 'string' || !data.title.trim()) throw new Error('Titel fehlt.');
-  return {
+  return tidyRecipe({
     title: data.title,
     ingredients: textList(data.ingredients, 'Zutaten'),
     steps: textList(data.steps, 'Zubereitung'),
-  };
+  });
+}
+
+/** Removes surrounding spaces and empty entries. */
+export function tidyRecipe({ title, ingredients, steps }: Recipe): Recipe {
+  const tidyList = (list: string[]) => list.map((entry) => entry.trim()).filter(Boolean);
+  return { title: title.trim(), ingredients: tidyList(ingredients), steps: tidyList(steps) };
 }
 
 function textList(value: unknown, label: string): string[] {

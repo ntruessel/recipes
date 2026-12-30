@@ -1,21 +1,50 @@
+import { useRef } from 'react';
+import { flushSync } from 'react-dom';
+import { EditableText } from './EditableText';
+
 interface Props {
   title: string;
+  /** Describes a single entry, e.g. "Zutat". */
+  entryLabel: string;
   entries: string[];
   ordered?: boolean;
+  /** Makes the entries editable. */
+  onChange?: (entries: string[]) => void;
 }
 
-/** A titled list of texts. Shows nothing if there are none. */
-export function TextList({ title, entries, ordered = false }: Props) {
-  if (entries.length === 0) return null;
+/** A titled list of texts. Shows nothing if there are none, unless it is editable. */
+export function TextList({ title, entryLabel, entries, ordered = false, onChange }: Props) {
+  const section = useRef<HTMLElement>(null);
+
+  if (entries.length === 0 && !onChange) return null;
+
+  // Line breaks, typed or pasted, split an entry into several.
+  const edit = onChange && ((index: number, value: string, cursor: number) => {
+    flushSync(() => onChange(rows.toSpliced(index, 1, ...value.split('\n'))));
+    if (!value.includes('\n')) return;
+    const beforeCursor = value.slice(0, cursor).split('\n');
+    const input = section.current!.querySelectorAll('textarea')[index + beforeCursor.length - 1];
+    const position = beforeCursor.at(-1)!.length;
+    input.focus();
+    input.setSelectionRange(position, position);
+  });
+
+  const rows = entries.length === 0 ? [''] : entries;
   const List = ordered ? 'ol' : 'ul';
   return (
-    <>
+    <section ref={section}>
       <h2>{title}</h2>
       <List>
-        {entries.map((entry, i) => (
-          <li key={i}>{entry}</li>
+        {rows.map((entry, i) => (
+          <li key={i}>
+            <EditableText
+              value={entry}
+              label={`${entryLabel} ${i + 1}`}
+              onChange={edit && ((value, cursor) => edit(i, value, cursor))}
+            />
+          </li>
         ))}
       </List>
-    </>
+    </section>
   );
 }
