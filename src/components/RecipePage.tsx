@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { commitRecipe, GitHubError, loadRecipe } from '../github';
+import { checkToken, commitRecipe, GitHubError, loadRecipe } from '../github';
 import { checkName, type Recipe as RecipeData, type RecipeFile, tidyRecipe, toFileName } from '../recipe';
 import { homePath } from '../urls';
 import { Recipe } from './Recipe';
@@ -32,23 +32,28 @@ export const RecipePage = ({ file }: { file: RecipeFile }) => {
     return () => window.removeEventListener('beforeunload', warn);
   }, [changed]);
 
-  /** Runs an action that needs the token, asking for one if it is missing or rejected. */
-  const withToken = async (action: Action, run: (token: string) => Promise<void>) => {
+  /**
+   * Runs an action that needs the token, asking for one if it is missing or rejected.
+   * Editing is paused meanwhile, unless the action runs in the background.
+   */
+  const withToken = async (action: Action, run: (token: string) => Promise<void>, inBackground = false) => {
     setMessage(undefined);
     const token = localStorage.getItem(tokenKey);
     if (!token) return setWaitingForToken(action);
-    setBusy(true);
+    if (!inBackground) setBusy(true);
     try {
       await run(token);
     } catch (error) {
       setMessage({ text: (error as Error).message, isError: true });
       if (error instanceof GitHubError && error.tokenRejected) setWaitingForToken(action);
     } finally {
-      setBusy(false);
+      if (!inBackground) setBusy(false);
     }
   };
 
   const edit = () => {
+    // There is nothing to load for a new recipe, but a missing or expired token should show up before writing it.
+    if (!name) return withToken('edit', checkToken, true);
     return withToken('edit', async (token) => {
       const loaded = await loadRecipe(name, token);
       setSaved(loaded);
@@ -56,6 +61,11 @@ export const RecipePage = ({ file }: { file: RecipeFile }) => {
       setMode('edit');
     });
   };
+
+  // New recipes are in edit mode from the start.
+  useEffect(() => {
+    if (!file.name) edit();
+  }, []);
 
   const describeChange = () => {
     if (!name) return `${recipe.title} hinzufügen`;

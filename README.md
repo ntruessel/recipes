@@ -11,7 +11,7 @@ A recipe can't be named `new`, because that is the address for creating recipes.
 also renames the file, and with it the address of the recipe.
 "Rezept löschen" is in edit mode, below the recipe. Deleted recipes can be restored from the Git history.
 
-"Bearbeiten" on a recipe page asks for a GitHub token the first time. It links to GitHub's form for a
+Editing or creating a recipe asks for a GitHub token the first time. It links to GitHub's form for a
 [fine-grained token](https://github.com/settings/personal-access-tokens/new) with everything filled in except the
 repository. The token needs:
 
