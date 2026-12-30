@@ -1,29 +1,26 @@
-import type { ReactNode } from 'react';
-import type { RecipeFile } from '../recipe';
 import { assetPath } from '../urls';
+import { App, type PageData } from './App';
 
 export interface Assets {
   stylesheet: string;
   script: string;
-  offlineScript: string;
 }
 
 interface Props {
   title: string;
   assets: Assets;
-  /** Handed to the client script, which pages without a recipe don't need. */
-  file?: RecipeFile;
-  children: ReactNode;
+  /** Also handed to the client script. */
+  data: PageData;
 }
 
 // Limits what the page may do, mainly to protect the GitHub token kept in the browser:
-// only our own files are loaded, and only the GitHub API is contacted.
+// only our own files are loaded, and besides them only the GitHub API is contacted.
 const contentSecurityPolicy = [
   "default-src 'none'",
   "script-src 'self'",
   "style-src 'self'",
   "img-src 'self'",
-  'connect-src https://api.github.com',
+  "connect-src 'self' https://api.github.com",
   "manifest-src 'self'",
   "worker-src 'self'",
   "base-uri 'none'",
@@ -31,7 +28,7 @@ const contentSecurityPolicy = [
 ].join('; ');
 
 /** The HTML document around every page. */
-export const Document = ({ title, assets, file, children }: Props) => {
+export const Document = ({ title, assets, data }: Props) => {
   return (
     <html lang="de">
       <head>
@@ -48,11 +45,10 @@ export const Document = ({ title, assets, file, children }: Props) => {
         <link rel="apple-touch-icon" href={assetPath('icons/maskable-512.png')} />
       </head>
       <body>
-        <div id="root" data-recipe={file && JSON.stringify(file)}>
-          {children}
+        <div id="root" data-page={JSON.stringify(data)}>
+          <App initialData={data} />
         </div>
-        <script type="module" src={assetPath(assets.offlineScript)} />
-        {file && <script type="module" src={assetPath(assets.script)} />}
+        <script type="module" src={assetPath(assets.script)} />
       </body>
     </html>
   );

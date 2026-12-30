@@ -1,20 +1,29 @@
-import type { RecipeFile } from '../recipe';
 import { newRecipePath, recipePath } from '../urls';
+import type { Deployment } from '../useDeployment';
+import { Notice } from './Notice';
 
-export const ListPage = ({ recipes }: { recipes: RecipeFile[] }) => {
+export interface ListEntry {
+  name: string;
+  title: string;
+}
+
+export const ListPage = ({ recipes, deployment }: { recipes: ListEntry[]; deployment: Deployment }) => {
   return (
     <main>
       <h1>Rezepte</h1>
       <ul className="recipes">
-        {recipes.map(({ name, recipe }) => (
+        {recipes.map(({ name, title }) => (
           <li key={name}>
-            <a href={recipePath(name)}>{recipe.title}</a>
+            <a href={recipePath(name)}>{title}</a>
           </li>
         ))}
         <li className="new">
           <a href={newRecipePath}>+ Neues Rezept</a>
         </li>
       </ul>
+      <div className="bar">
+        <Notice message={deployment.message} onClose={deployment.closeMessage} />
+      </div>
     </main>
   );
 };
