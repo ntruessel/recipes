@@ -1,11 +1,22 @@
 import { useEffect, useState } from 'react';
-import { type Recipe as RecipeData, tidyRecipe } from '../recipe';
+import { GitHubError, loadRecipe, saveRecipe } from '../github';
+import { type RecipeFile, tidyRecipe } from '../recipe';
 import { Recipe } from './Recipe';
+import { TokenForm } from './TokenForm';
 
-export function RecipePage({ recipe }: { recipe: RecipeData }) {
+const tokenKey = 'github-token';
+
+export function RecipePage({ file }: { file: RecipeFile }) {
   const [mode, setMode] = useState<'read' | 'edit' | 'preview'>('read');
-  const [draft, setDraft] = useState(recipe);
-  const changed = JSON.stringify(tidyRecipe(draft)) !== JSON.stringify(recipe);
+  /** The last known saved version. */
+  const [saved, setSaved] = useState({ recipe: file.recipe, sha: '' });
+  const [draft, setDraft] = useState(file.recipe);
+  const [busy, setBusy] = useState(false);
+  const [askForToken, setAskForToken] = useState(false);
+  const [message, setMessage] = useState('');
+
+  const recipe = tidyRecipe(draft);
+  const changed = JSON.stringify(recipe) !== JSON.stringify(saved.recipe);
 
   useEffect(() => {
     if (!changed) return;
@@ -14,26 +25,88 @@ export function RecipePage({ recipe }: { recipe: RecipeData }) {
     return () => window.removeEventListener('beforeunload', warn);
   }, [changed]);
 
+  /** Runs an action that needs the token, asking for one if it is missing or rejected. */
+  async function withToken(action: (token: string) => Promise<void>) {
+    setMessage('');
+    const token = localStorage.getItem(tokenKey);
+    if (!token) return setAskForToken(true);
+    setBusy(true);
+    try {
+      await action(token);
+    } catch (error) {
+      setMessage((error as Error).message);
+      if (error instanceof GitHubError && error.tokenRejected) setAskForToken(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const edit = () =>
+    withToken(async (token) => {
+      const loaded = await loadRecipe(file.name, token);
+      setSaved(loaded);
+      setDraft(loaded.recipe);
+      setMode('edit');
+    });
+
+  const save = () =>
+    withToken(async (token) => {
+      const title = saved.recipe.title;
+      const commit = recipe.title === title ? `${title} bearbeiten` : `${title} umbenennen in ${recipe.title}`;
+      const sha = await saveRecipe(file.name, recipe, saved.sha, commit, token);
+      setSaved({ recipe, sha });
+      setDraft(recipe);
+      setMode('read');
+      setMessage('Gespeichert. In etwa einer Minute ist die Änderung für alle sichtbar.');
+      document.title = recipe.title;
+    });
+
   function cancel() {
     if (changed && !confirm('Änderungen verwerfen?')) return;
-    setDraft(recipe);
+    setDraft(saved.recipe);
     setMode('read');
+    setAskForToken(false);
+    setMessage('');
+  }
+
+  function submitToken(token: string) {
+    localStorage.setItem(tokenKey, token);
+    setAskForToken(false);
+    if (mode === 'read') edit();
+    else save();
+  }
+
+  function forgetToken() {
+    localStorage.removeItem(tokenKey);
+    setMessage('Das Token wurde aus diesem Browser entfernt.');
   }
 
   return (
     <main>
       <nav>
         <a href={import.meta.env.BASE_URL}>Alle Rezepte</a>
-        <div className="actions">
-          {mode === 'edit' ? (
-            <button onClick={() => setMode('preview')}>Vorschau</button>
-          ) : (
-            <button onClick={() => setMode('edit')}>Bearbeiten</button>
-          )}
-          {mode !== 'read' && <button onClick={cancel}>Abbrechen</button>}
-        </div>
       </nav>
-      {mode === 'edit' ? <Recipe recipe={draft} onChange={setDraft} /> : <Recipe recipe={tidyRecipe(draft)} />}
+      {askForToken ? (
+        <TokenForm onSubmit={submitToken} onCancel={() => setAskForToken(false)} />
+      ) : (
+        <div className="actions">
+          {mode === 'read' && <button disabled={busy} onClick={edit}>Bearbeiten</button>}
+          {mode !== 'read' && (
+            <>
+              <button disabled={busy || !changed || !recipe.title} onClick={save}>Speichern</button>
+              {mode === 'edit' ? (
+                <button disabled={busy} onClick={() => setMode('preview')}>Vorschau</button>
+              ) : (
+                <button disabled={busy} onClick={() => setMode('edit')}>Bearbeiten</button>
+              )}
+              <button disabled={busy} onClick={cancel}>Abbrechen</button>
+            </>
+          )}
+        </div>
+      )}
+      <p role="status">{message}</p>
+      {mode === 'edit' && !busy ? <Recipe recipe={draft} onChange={setDraft} /> : <Recipe recipe={recipe} />}
+      {mode === 'edit' && <button disabled={busy} onClick={forgetToken}>Token vergessen</button>}
     </main>
   );
 }

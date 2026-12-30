@@ -50,13 +50,15 @@ ol {
 
 .actions {
   display: flex;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: 0.375rem;
   margin-top: 0.75rem;
 }
 
 button {
   font: inherit;
-  padding: 0.25rem 0.75rem;
+  font-size: 0.8125rem;
+  padding: 0.5rem 0.375rem;
 }
 
 /* Inputs keep the look and position of the text they replace. */
@@ -81,6 +83,24 @@ textarea {
 textarea:focus {
   outline-color: light-dark(#a33b12, #ffa07a);
   outline-width: 0.125rem;
+}
+
+.token {
+  padding: 0 1rem 1rem;
+  margin-top: 0.75rem;
+  border: 1px solid;
+  border-radius: 0.25rem;
+}
+
+.token input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+}
+
+[role='status']:empty {
+  display: none;
 }
 
 @media (scripting: none) {

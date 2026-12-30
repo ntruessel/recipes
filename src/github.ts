@@ -1,0 +1,91 @@
+// Reads and commits recipe files through the GitHub API, directly from the browser.
+import { parseRecipe, type Recipe, stringifyRecipe } from './recipe';
+
+const owner = 'ntruessel';
+const repository = 'recipes-2027';
+
+export const repositoryName = `${owner}/${repository}`;
+
+/** GitHub's form for a new token, filled in except for the choice of repository. */
+export const newTokenUrl = `https://github.com/settings/personal-access-tokens/new?${new URLSearchParams({
+  name: 'Rezepte',
+  target_name: owner,
+  expires_in: '366',
+  contents: 'write',
+})}`;
+
+export class GitHubError extends Error {
+  /** Whether another token may help. */
+  readonly tokenRejected: boolean;
+
+  constructor(message: string, tokenRejected = false) {
+    super(message);
+    this.tokenRejected = tokenRejected;
+  }
+}
+
+export interface LoadedRecipe {
+  recipe: Recipe;
+  /** Identifies the loaded version, so that saving can't overwrite a newer one. */
+  sha: string;
+}
+
+export async function loadRecipe(name: string, token: string): Promise<LoadedRecipe> {
+  const file = await request(name, token);
+  return { recipe: parseRecipe(decodeBase64(file.content)), sha: file.sha };
+}
+
+/** Commits the recipe and returns the sha of the new version. */
+export async function saveRecipe(name: string, recipe: Recipe, sha: string, message: string, token: string): Promise<string> {
+  const result = await request(name, token, {
+    method: 'PUT',
+    body: JSON.stringify({ message, content: encodeBase64(stringifyRecipe(recipe)), sha }),
+  });
+  return result.content.sha;
+}
+
+async function request(name: string, token: string, init?: RequestInit) {
+  const url = `https://api.github.com/repos/${repositoryName}/contents/recipes/${encodeURIComponent(name)}.json`;
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...init,
+      cache: 'no-store',
+      headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}` },
+    });
+  } catch {
+    throw new GitHubError('GitHub ist nicht erreichbar.');
+  }
+  if (!response.ok) throw describeError(response);
+  return response.json();
+}
+
+function describeError({ status, headers }: Response): GitHubError {
+  if (status === 429 || headers.get('X-RateLimit-Remaining') === '0') {
+    return new GitHubError('Zu viele Anfragen an GitHub. Versuche es später wieder.');
+  }
+  switch (status) {
+    case 401:
+      return new GitHubError('Das Token ist ungültig oder abgelaufen.', true);
+    case 403:
+      return new GitHubError('Das Token hat keine Schreibrechte für dieses Repository.', true);
+    case 404:
+      return new GitHubError('Das Rezept wurde auf GitHub nicht gefunden, oder das Token hat keinen Zugriff darauf.', true);
+    case 409:
+      return new GitHubError(
+        'Das Rezept wurde inzwischen auf GitHub geändert und deshalb nicht gespeichert. ' +
+          'Kopiere deine Änderungen, brich ab und bearbeite die neue Version.',
+      );
+    default:
+      return new GitHubError(`GitHub meldet einen Fehler (${status}).`);
+  }
+}
+
+// The API transfers files as base64, which btoa and atob only support for bytes, not for text.
+function encodeBase64(text: string): string {
+  return btoa(Array.from(new TextEncoder().encode(text), (byte) => String.fromCharCode(byte)).join(''));
+}
+
+function decodeBase64(base64: string): string {
+  return new TextDecoder().decode(Uint8Array.from(atob(base64), (char) => char.charCodeAt(0)));
+}

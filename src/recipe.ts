@@ -20,6 +20,10 @@ export function parseRecipe(json: string): Recipe {
   });
 }
 
+export function stringifyRecipe(recipe: Recipe): string {
+  return `${JSON.stringify(recipe, null, 2)}\n`;
+}
+
 /** Removes surrounding spaces and empty entries. */
 export function tidyRecipe({ title, ingredients, steps }: Recipe): Recipe {
   const tidyList = (list: string[]) => list.map((entry) => entry.trim()).filter(Boolean);

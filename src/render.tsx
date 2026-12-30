@@ -13,10 +13,10 @@ export function renderSite(recipes: RecipeFile[], assets: Assets): Record<string
       </Document>
     ),
     ...Object.fromEntries(
-      recipes.map(({ name, recipe }) => [
-        `rezept/${name}/index.html`,
-        <Document title={recipe.title} assets={assets} recipe={recipe}>
-          <RecipePage recipe={recipe} />
+      recipes.map((file) => [
+        `rezept/${file.name}/index.html`,
+        <Document title={file.recipe.title} assets={assets} file={file}>
+          <RecipePage file={file} />
         </Document>,
       ]),
     ),
