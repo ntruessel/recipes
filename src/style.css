@@ -1,0 +1,49 @@
+:root {
+  color-scheme: light dark;
+  font: 1.125rem/1.5 system-ui, sans-serif;
+  color: light-dark(#222, #eee);
+  background: light-dark(#fff, #1a1a1a);
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1rem;
+  overflow-wrap: break-word;
+}
+
+a {
+  color: light-dark(#a33b12, #ffa07a);
+}
+
+h1 {
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+
+h2 {
+  font-size: 1.25rem;
+}
+
+li {
+  margin: 0.5rem 0;
+}
+
+ul,
+ol {
+  padding-left: 1.75rem;
+}
+
+.recipes {
+  list-style: none;
+  padding: 0;
+}
+
+.recipes a {
+  display: block;
+  padding: 0.25rem 0;
+}
