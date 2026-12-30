@@ -4,10 +4,12 @@ import { newRecipePath, recipePath } from '../urls';
 export const ListPage = ({ recipes }: { recipes: RecipeFile[] }) => {
   return (
     <main>
-      <h1>Rezepte</h1>
-      <a className="new" href={newRecipePath}>
-        Neues Rezept
-      </a>
+      <header>
+        <h1>Rezepte</h1>
+        <a className="button" href={newRecipePath}>
+          Neues Rezept
+        </a>
+      </header>
       <ul className="recipes">
         {recipes.map(({ name, recipe }) => (
           <li key={name}>

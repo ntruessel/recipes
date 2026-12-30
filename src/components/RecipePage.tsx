@@ -3,7 +3,7 @@ import { commitRecipe, GitHubError, loadRecipe } from '../github';
 import { type Recipe as RecipeData, type RecipeFile, tidyRecipe, toFileName } from '../recipe';
 import { homePath } from '../urls';
 import { Recipe } from './Recipe';
-import { TokenForm } from './TokenForm';
+import { TokenDialog } from './TokenDialog';
 
 const tokenKey = 'github-token';
 
@@ -18,7 +18,7 @@ export const RecipePage = ({ file }: { file: RecipeFile }) => {
   const [busy, setBusy] = useState(false);
   /** What to do once the user has entered a token. */
   const [waitingForToken, setWaitingForToken] = useState<Action>();
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState<{ text: string; isError?: boolean }>();
 
   const recipe = tidyRecipe(draft);
   const previous = name ? { name, sha: saved.sha! } : undefined;
@@ -32,21 +32,16 @@ export const RecipePage = ({ file }: { file: RecipeFile }) => {
     return () => window.removeEventListener('beforeunload', warn);
   }, [changed]);
 
-  // Messages and the token form are at the top, but some buttons are below the recipe.
-  useEffect(() => {
-    if (message || waitingForToken) window.scrollTo(0, 0);
-  }, [message, waitingForToken]);
-
   /** Runs an action that needs the token, asking for one if it is missing or rejected. */
   const withToken = async (action: Action, run: (token: string) => Promise<void>) => {
-    setMessage('');
+    setMessage(undefined);
     const token = localStorage.getItem(tokenKey);
     if (!token) return setWaitingForToken(action);
     setBusy(true);
     try {
       await run(token);
     } catch (error) {
-      setMessage((error as Error).message);
+      setMessage({ text: (error as Error).message, isError: true });
       if (error instanceof GitHubError && error.tokenRejected) setWaitingForToken(action);
     } finally {
       setBusy(false);
@@ -76,11 +71,12 @@ export const RecipePage = ({ file }: { file: RecipeFile }) => {
       setSaved({ ...saved, recipe });
       setDraft(recipe);
       setMode('read');
-      setMessage(
-        next.name === name
-          ? 'Gespeichert. In etwa einer Minute ist die Änderung für alle sichtbar.'
-          : 'Gespeichert. In etwa einer Minute erscheint das Rezept unter seiner neuen Adresse in der Liste.',
-      );
+      setMessage({
+        text:
+          next.name === name
+            ? 'Gespeichert. In etwa einer Minute ist die Änderung für alle sichtbar.'
+            : 'Gespeichert. In etwa einer Minute erscheint das Rezept unter seiner neuen Adresse in der Liste.',
+      });
       document.title = recipe.title;
     });
   };
@@ -90,7 +86,7 @@ export const RecipePage = ({ file }: { file: RecipeFile }) => {
       await commitRecipe({ previous, message: `${saved.recipe.title} löschen` }, token);
       setDraft(saved.recipe);
       setMode('deleted');
-      setMessage(`«${saved.recipe.title}» wurde gelöscht und verschwindet in etwa einer Minute aus der Liste.`);
+      setMessage({ text: `«${saved.recipe.title}» wurde gelöscht und verschwindet in etwa einer Minute aus der Liste.` });
     });
   };
 
@@ -98,8 +94,7 @@ export const RecipePage = ({ file }: { file: RecipeFile }) => {
     if (changed && !confirm('Änderungen verwerfen?')) return;
     setDraft(saved.recipe);
     setMode('read');
-    setWaitingForToken(undefined);
-    setMessage('');
+    setMessage(undefined);
   };
 
   const confirmRemove = () => {
@@ -114,44 +109,60 @@ export const RecipePage = ({ file }: { file: RecipeFile }) => {
 
   const forgetToken = () => {
     localStorage.removeItem(tokenKey);
-    setMessage('Das Token wurde aus diesem Browser entfernt.');
+    setMessage({ text: 'Das Token wurde aus diesem Browser entfernt.' });
+  };
+
+  const cancelToken = () => {
+    setWaitingForToken(undefined);
+    setMessage(undefined);
   };
 
   return (
     <main>
       <nav>
         <a href={homePath}>Alle Rezepte</a>
+        {mode === 'read' && <button disabled={busy} onClick={edit}>Bearbeiten</button>}
       </nav>
-      {waitingForToken ? (
-        <TokenForm
-          onSubmit={(token) => submitToken(token, waitingForToken)}
-          onCancel={() => setWaitingForToken(undefined)}
-        />
-      ) : (
-        <div className="actions">
-          {mode === 'read' && <button disabled={busy} onClick={edit}>Bearbeiten</button>}
-          {(mode === 'edit' || mode === 'preview') && (
-            <>
-              <button disabled={busy || !changed || !toFileName(recipe.title)} onClick={save}>Speichern</button>
-              {mode === 'edit' ? (
-                <button disabled={busy} onClick={() => setMode('preview')}>Vorschau</button>
-              ) : (
-                <button disabled={busy} onClick={() => setMode('edit')}>Bearbeiten</button>
-              )}
-              {name && <button disabled={busy} onClick={cancel}>Abbrechen</button>}
-            </>
-          )}
-        </div>
-      )}
-      <p role="status">{message}</p>
       {mode !== 'deleted' && (
         <Recipe recipe={editable ? draft : recipe} onChange={editable ? setDraft : undefined} />
       )}
       {mode === 'edit' && (
-        <div className="actions">
-          {name && <button disabled={busy} onClick={confirmRemove}>Rezept löschen</button>}
-          <button disabled={busy} onClick={forgetToken}>Token vergessen</button>
+        <div className="buttons">
+          {name && <button className="danger" disabled={busy} onClick={confirmRemove}>Rezept löschen</button>}
+          <button className="quiet" disabled={busy} onClick={forgetToken}>Token vergessen</button>
         </div>
+      )}
+      <div className="bar">
+        <div role="status">
+          {message && !waitingForToken && (
+            <p className={message.isError ? 'message error' : 'message'}>
+              {message.text}
+              <button className="quiet close" aria-label="Schliessen" onClick={() => setMessage(undefined)}>
+                ×
+              </button>
+            </p>
+          )}
+        </div>
+        {(mode === 'edit' || mode === 'preview') && (
+          <div className="buttons toolbar">
+            <button className="primary" disabled={busy || !changed || !toFileName(recipe.title)} onClick={save}>
+              Speichern
+            </button>
+            {mode === 'edit' ? (
+              <button disabled={busy} onClick={() => setMode('preview')}>Vorschau</button>
+            ) : (
+              <button disabled={busy} onClick={() => setMode('edit')}>Bearbeiten</button>
+            )}
+            {name && <button className="quiet" disabled={busy} onClick={cancel}>Abbrechen</button>}
+          </div>
+        )}
+      </div>
+      {waitingForToken && (
+        <TokenDialog
+          error={message?.text}
+          onSubmit={(token) => submitToken(token, waitingForToken)}
+          onCancel={cancelToken}
+        />
       )}
     </main>
   );
