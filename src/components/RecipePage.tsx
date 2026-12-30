@@ -20,7 +20,9 @@ export function RecipePage({ file }: { file: RecipeFile }) {
 
   useEffect(() => {
     if (!changed) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault();
+    }
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [changed]);
@@ -41,16 +43,17 @@ export function RecipePage({ file }: { file: RecipeFile }) {
     }
   }
 
-  const edit = () =>
-    withToken(async (token) => {
+  function edit() {
+    return withToken(async (token) => {
       const loaded = await loadRecipe(file.name, token);
       setSaved(loaded);
       setDraft(loaded.recipe);
       setMode('edit');
     });
+  }
 
-  const save = () =>
-    withToken(async (token) => {
+  function save() {
+    return withToken(async (token) => {
       const title = saved.recipe.title;
       const commit = recipe.title === title ? `${title} bearbeiten` : `${title} umbenennen in ${recipe.title}`;
       await saveRecipe(file.name, recipe, saved.sha, commit, token);
@@ -60,6 +63,7 @@ export function RecipePage({ file }: { file: RecipeFile }) {
       setMessage('Gespeichert. In etwa einer Minute ist die Änderung für alle sichtbar.');
       document.title = recipe.title;
     });
+  }
 
   function cancel() {
     if (changed && !confirm('Änderungen verwerfen?')) return;

@@ -26,8 +26,11 @@ export function stringifyRecipe(recipe: Recipe): string {
 
 /** Removes surrounding spaces and empty entries. */
 export function tidyRecipe({ title, ingredients, steps }: Recipe): Recipe {
-  const tidyList = (list: string[]) => list.map((entry) => entry.trim()).filter(Boolean);
   return { title: title.trim(), ingredients: tidyList(ingredients), steps: tidyList(steps) };
+}
+
+function tidyList(list: string[]): string[] {
+  return list.map((entry) => entry.trim()).filter(Boolean);
 }
 
 function textList(value: unknown, label: string): string[] {
