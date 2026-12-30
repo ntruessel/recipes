@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { checkToken, commitRecipe, loadRecipe } from '../github';
+import { checkToken, commitRecipe, loadRecipe, waitForDeployment } from '../github';
 import { checkName, type Recipe as RecipeData, type RecipeFile, tidyRecipe, toFileName } from '../recipe';
 import { homePath } from '../urls';
 import { useToken } from '../useToken';
@@ -48,32 +48,56 @@ export const RecipePage = ({ file }: { file: RecipeFile }) => {
     return `${saved.recipe.title} umbenennen in ${recipe.title}`;
   };
 
+  /** Shows that a change is saved, and updates the message once the change is live. */
+  const announce = async (commit: string, token: string, pending: Message, live: Message) => {
+    setMessage(pending);
+    const succeeded = await waitForDeployment(commit, token);
+    // Leaves the message alone if it was closed or replaced meanwhile.
+    if (succeeded) setMessage((current) => (current === pending ? live : current));
+    if (succeeded === false) {
+      setMessage({
+        text: 'Die Änderung ist gespeichert, aber die Website konnte nicht aktualisiert werden. Mehr dazu auf GitHub unter «Actions».',
+        isError: true,
+      });
+    }
+  };
+
   const save = () => {
     return runWithToken(async (token) => {
       const next = { name: toFileName(recipe.title), recipe };
       checkName(next.name);
-      await commitRecipe({ previous, next, message: describeChange() }, token);
+      const commit = await commitRecipe({ previous, next, message: describeChange() }, token);
       setName(next.name);
       setSaved({ ...saved, recipe });
       setDraft(recipe);
       setMode('read');
-      setMessage({
-        text:
-          next.name === name
-            ? 'Gespeichert. In etwa einer Minute ist die Änderung für alle sichtbar.'
-            : 'Gespeichert. In etwa einer Minute erscheint das Rezept unter seiner neuen Adresse in der Liste.',
-      });
       document.title = recipe.title;
+      const [pending, live] =
+        next.name === name
+          ? [
+              'Gespeichert. In etwa einer Minute ist die Änderung für alle sichtbar.',
+              'Gespeichert. Die Änderung ist jetzt für alle sichtbar.',
+            ]
+          : [
+              'Gespeichert. In etwa einer Minute erscheint das Rezept unter seiner neuen Adresse in der Liste.',
+              'Gespeichert. Das Rezept ist jetzt unter seiner neuen Adresse in der Liste.',
+            ];
+      announce(commit, token, { text: pending }, { text: live });
     });
   };
 
   const remove = () => {
     if (!confirm(`«${saved.recipe.title}» löschen?`)) return;
     return runWithToken(async (token) => {
-      await commitRecipe({ previous, message: `${saved.recipe.title} löschen` }, token);
+      const commit = await commitRecipe({ previous, message: `${saved.recipe.title} löschen` }, token);
       setDraft(saved.recipe);
       setMode('deleted');
-      setMessage({ text: `«${saved.recipe.title}» wurde gelöscht und verschwindet in etwa einer Minute aus der Liste.` });
+      announce(
+        commit,
+        token,
+        { text: `«${saved.recipe.title}» wurde gelöscht und verschwindet in etwa einer Minute aus der Liste.` },
+        { text: `«${saved.recipe.title}» wurde gelöscht und ist nicht mehr in der Liste.` },
+      );
     });
   };
 
