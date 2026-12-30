@@ -2,7 +2,7 @@
 import { parseRecipe, type Recipe, stringifyRecipe } from './recipe';
 
 const owner = 'ntruessel';
-const repository = 'recipes-2027';
+const repository = 'recipes';
 
 export const repositoryName = `${owner}/${repository}`;
 
