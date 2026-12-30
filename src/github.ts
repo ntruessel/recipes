@@ -37,6 +37,11 @@ export const loadRecipe = async (name: string, token: string): Promise<LoadedRec
   return { recipe: parseRecipe(file.text), sha: file.oid };
 };
 
+/** Fails if GitHub doesn't accept the token. Whether it may write only shows when saving. */
+export const checkToken = async (token: string) => {
+  await request('query { viewer { login } }', {}, token);
+};
+
 interface Change {
   /** The version to replace or delete. Missing for a new recipe. */
   previous?: { name: string; sha: string };
