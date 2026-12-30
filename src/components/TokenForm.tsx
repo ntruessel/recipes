@@ -18,7 +18,7 @@ export const TokenForm = ({ onSubmit, onCancel }: Props) => {
     >
       <p>
         Zum Bearbeiten braucht es ein GitHub-Token.{' '}
-        <a href={newTokenUrl} target="_blank" rel="noreferrer">
+        <a href={newTokenUrl.href} target="_blank" rel="noreferrer">
           Token erstellen
         </a>
       </p>

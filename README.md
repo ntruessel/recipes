@@ -2,9 +2,11 @@
 
 My recipes, published at https://rezepte.ntruessel.ch. Every push to `main` rebuilds the site.
 
-Recipes are JSON files in `recipes/`. The file name becomes the address: `recipes/hummus.json` → `/rezept/hummus/`.
+Recipes are JSON files in `recipes/`. The file name becomes the address: `recipes/hummus.json` → `/recipe/hummus/`.
 
 ## Editing online
+
+"Neues Rezept" on the list creates a recipe. Its file name comes from the title and stays the same when the title changes.
 
 "Bearbeiten" on a recipe page asks for a GitHub token the first time. It links to GitHub's form for a
 [fine-grained token](https://github.com/settings/personal-access-tokens/new) with everything filled in except the

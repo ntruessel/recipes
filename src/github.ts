@@ -12,12 +12,13 @@ const repository = 'recipes';
 export const repositoryName = `${owner}/${repository}`;
 
 /** GitHub's form for a new token, filled in except for the choice of repository. */
-export const newTokenUrl = `https://github.com/settings/personal-access-tokens/new?${new URLSearchParams({
-  name: 'Rezepte',
-  target_name: owner,
-  expires_in: '366',
-  contents: 'write',
-})}`;
+export const newTokenUrl = new URL('https://github.com/settings/personal-access-tokens/new');
+newTokenUrl.searchParams.set('name', 'Rezepte');
+newTokenUrl.searchParams.set('target_name', owner);
+newTokenUrl.searchParams.set('expires_in', '366');
+newTokenUrl.searchParams.set('contents', 'write');
+
+const recipesUrl = new URL(`/repos/${repositoryName}/contents/recipes/`, 'https://api.github.com');
 
 export class GitHubError extends Error {
   /** Whether another token may help. */
@@ -41,14 +42,17 @@ export const loadRecipe = async (name: string, token: string): Promise<LoadedRec
   return { recipe: parseRecipe(decodeBase64(file.content)), sha: file.sha };
 };
 
-/** Commits the recipe, unless there is a newer version than the one with the given sha. */
-export const saveRecipe = async (name: string, recipe: Recipe, sha: string, message: string, token: string) => {
+/**
+ * Commits the recipe, unless there is a newer version than the one with the given sha.
+ * Without a sha, it only creates a new file.
+ */
+export const saveRecipe = async (name: string, recipe: Recipe, sha: string | undefined, message: string, token: string) => {
   const body: SaveRequest = { message, content: encodeBase64(stringifyRecipe(recipe)), sha };
   await request(name, token, { method: 'PUT', body: JSON.stringify(body) });
 };
 
 const request = async (name: string, token: string, init?: RequestInit): Promise<Response> => {
-  const url = `https://api.github.com/repos/${repositoryName}/contents/recipes/${encodeURIComponent(name)}.json`;
+  const url = new URL(`${name}.json`, recipesUrl);
   let response: Response;
   try {
     response = await fetch(url, {
@@ -79,6 +83,8 @@ const describeError = ({ status, headers }: Response): GitHubError => {
         'Das Rezept wurde inzwischen auf GitHub geändert und deshalb nicht gespeichert. ' +
           'Kopiere deine Änderungen, brich ab und bearbeite die neue Version.',
       );
+    case 422:
+      return new GitHubError('Es gibt bereits ein Rezept mit diesem Namen. Wähle einen anderen Titel.');
     default:
       return new GitHubError(`GitHub meldet einen Fehler (${status}).`);
   }

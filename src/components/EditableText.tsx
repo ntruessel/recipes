@@ -12,6 +12,7 @@ export const EditableText = ({ value, label, onChange }: Props) => {
     <textarea
       rows={1}
       aria-label={label}
+      placeholder={label}
       value={value}
       onChange={({ target }) => onChange(target.value, target.selectionStart)}
     />
