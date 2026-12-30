@@ -6,5 +6,5 @@ const sitePath = (path: string): string => {
 
 export const homePath = sitePath('.');
 export const newRecipePath = sitePath('new/');
-export const recipePath = (name: string): string => sitePath(`recipe/${name}/`);
+export const recipePath = (name: string): string => sitePath(`${name}/`);
 export const assetPath = (fileName: string): string => sitePath(fileName);

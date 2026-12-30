@@ -2,7 +2,8 @@
 
 My recipes, published at https://rezepte.ntruessel.ch. Every push to `main` rebuilds the site.
 
-Recipes are JSON files in `recipes/`. The file name becomes the address: `recipes/hummus.json` → `/recipe/hummus/`.
+Recipes are JSON files in `recipes/`. The file name becomes the address: `recipes/hummus.json` → `/hummus/`.
+A recipe can't be named `new`, because that is the address for creating recipes.
 
 ## Editing online
 

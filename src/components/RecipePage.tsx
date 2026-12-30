@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { commitRecipe, GitHubError, loadRecipe } from '../github';
-import { type Recipe as RecipeData, type RecipeFile, tidyRecipe, toFileName } from '../recipe';
+import { checkName, type Recipe as RecipeData, type RecipeFile, tidyRecipe, toFileName } from '../recipe';
 import { homePath } from '../urls';
 import { Recipe } from './Recipe';
 import { TokenDialog } from './TokenDialog';
@@ -66,6 +66,7 @@ export const RecipePage = ({ file }: { file: RecipeFile }) => {
   const save = () => {
     return withToken('save', async (token) => {
       const next = { name: toFileName(recipe.title), recipe };
+      checkName(next.name);
       await commitRecipe({ previous, next, message: describeChange() }, token);
       setName(next.name);
       setSaved({ ...saved, recipe });
