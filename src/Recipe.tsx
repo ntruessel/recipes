@@ -10,12 +10,16 @@ export function Recipe({ recipe }: { recipe: RecipeData }) {
           <li key={i}>{ingredient}</li>
         ))}
       </ul>
-      <h2>Zubereitung</h2>
-      <ol>
-        {recipe.steps.map((step, i) => (
-          <li key={i}>{step}</li>
-        ))}
-      </ol>
+      {recipe.steps.length > 0 && (
+        <>
+          <h2>Zubereitung</h2>
+          <ol>
+            {recipe.steps.map((step, i) => (
+              <li key={i}>{step}</li>
+            ))}
+          </ol>
+        </>
+      )}
     </article>
   );
 }
