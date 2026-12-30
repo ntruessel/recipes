@@ -15,7 +15,8 @@ also renames the file, and with it the address of the recipe.
 [fine-grained token](https://github.com/settings/personal-access-tokens/new) with everything filled in except the
 repository. The token needs:
 
-- **Repository access:** only this repository
+- **Repository access:** "Only select repositories" with only this repository. GitHub preselects "All repositories", and
+  a link can't change that.
 - **Permissions:** Contents: Read and write
 
 It is kept in the browser's local storage. Saving creates a commit on `main`.
