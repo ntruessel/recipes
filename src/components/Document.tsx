@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { RecipeFile } from '../recipe';
+import { assetPath } from '../urls';
 
 export interface Assets {
   stylesheet: string;
@@ -36,13 +37,13 @@ export const Document = ({ title, assets, file, children }: Props) => {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="color-scheme" content="light dark" />
         <title>{title}</title>
-        <link rel="stylesheet" href={import.meta.env.BASE_URL + assets.stylesheet} />
+        <link rel="stylesheet" href={assetPath(assets.stylesheet)} />
       </head>
       <body>
         <div id="root" data-recipe={file && JSON.stringify(file)}>
           {children}
         </div>
-        {file && <script type="module" src={import.meta.env.BASE_URL + assets.script} />}
+        {file && <script type="module" src={assetPath(assets.script)} />}
       </body>
     </html>
   );

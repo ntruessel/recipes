@@ -12,12 +12,13 @@ const repository = 'recipes';
 export const repositoryName = `${owner}/${repository}`;
 
 /** GitHub's form for a new token, filled in except for the choice of repository. */
-export const newTokenUrl = `https://github.com/settings/personal-access-tokens/new?${new URLSearchParams({
-  name: 'Rezepte',
-  target_name: owner,
-  expires_in: '366',
-  contents: 'write',
-})}`;
+export const newTokenUrl = new URL('https://github.com/settings/personal-access-tokens/new');
+newTokenUrl.searchParams.set('name', 'Rezepte');
+newTokenUrl.searchParams.set('target_name', owner);
+newTokenUrl.searchParams.set('expires_in', '366');
+newTokenUrl.searchParams.set('contents', 'write');
+
+const recipesUrl = new URL(`/repos/${repositoryName}/contents/recipes/`, 'https://api.github.com');
 
 export class GitHubError extends Error {
   /** Whether another token may help. */
@@ -51,7 +52,7 @@ export const saveRecipe = async (name: string, recipe: Recipe, sha: string | und
 };
 
 const request = async (name: string, token: string, init?: RequestInit): Promise<Response> => {
-  const url = `https://api.github.com/repos/${repositoryName}/contents/recipes/${encodeURIComponent(name)}.json`;
+  const url = new URL(`${name}.json`, recipesUrl);
   let response: Response;
   try {
     response = await fetch(url, {

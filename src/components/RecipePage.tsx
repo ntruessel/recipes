@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { GitHubError, loadRecipe, saveRecipe } from '../github';
 import { type Recipe as RecipeData, type RecipeFile, tidyRecipe, toFileName } from '../recipe';
+import { homePath } from '../urls';
 import { Recipe } from './Recipe';
 import { TokenForm } from './TokenForm';
 
@@ -93,7 +94,7 @@ export const RecipePage = ({ file }: { file: RecipeFile }) => {
   return (
     <main>
       <nav>
-        <a href={import.meta.env.BASE_URL}>Alle Rezepte</a>
+        <a href={homePath}>Alle Rezepte</a>
       </nav>
       {askForToken ? (
         <TokenForm onSubmit={submitToken} onCancel={() => setAskForToken(false)} />
