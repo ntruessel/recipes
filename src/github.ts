@@ -1,14 +1,10 @@
-// Reads and commits recipe files through the GitHub API, directly from the browser.
-import type { components, operations } from '@octokit/openapi-types';
+// Reads and commits recipe files through GitHub's GraphQL API, directly from the browser.
 import { parseRecipe, type Recipe, stringifyRecipe } from './recipe';
-
-type File = components['schemas']['content-file'];
-type SaveRequest =
-  operations['repos/create-or-update-file-contents']['requestBody']['content']['application/json'];
-type DeleteRequest = operations['repos/delete-file']['requestBody']['content']['application/json'];
 
 const owner = 'ntruessel';
 const repository = 'recipes';
+const branch = 'main';
+const apiUrl = new URL('https://api.github.com/graphql');
 
 export const repositoryName = `${owner}/${repository}`;
 
@@ -18,8 +14,6 @@ newTokenUrl.searchParams.set('name', 'Rezepte');
 newTokenUrl.searchParams.set('target_name', owner);
 newTokenUrl.searchParams.set('expires_in', '366');
 newTokenUrl.searchParams.set('contents', 'write');
-
-const recipesUrl = new URL(`/repos/${repositoryName}/contents/recipes/`, 'https://api.github.com');
 
 export class GitHubError extends Error {
   /** Whether another token may help. */
@@ -33,75 +27,111 @@ export class GitHubError extends Error {
 
 export interface LoadedRecipe {
   recipe: Recipe;
-  /** Identifies the loaded version, so that saving can't overwrite a newer one. */
+  /** Identifies the loaded version, so that a newer one can't be overwritten. */
   sha: string;
 }
 
 export const loadRecipe = async (name: string, token: string): Promise<LoadedRecipe> => {
-  const response = await request(name, token);
-  const file: File = await response.json();
-  return { recipe: parseRecipe(decodeBase64(file.content)), sha: file.sha };
+  const { file } = await readFile(name, token);
+  if (!file) throw new GitHubError('Das Rezept wurde auf GitHub nicht gefunden.');
+  return { recipe: parseRecipe(file.text), sha: file.oid };
 };
 
-/**
- * Commits the recipe, unless there is a newer version than the one with the given sha.
- * Without a sha, it only creates a new file.
- */
-export const saveRecipe = async (name: string, recipe: Recipe, sha: string | undefined, message: string, token: string) => {
-  const body: SaveRequest = { message, content: encodeBase64(stringifyRecipe(recipe)), sha };
-  await request(name, token, { method: 'PUT', body: JSON.stringify(body) });
+interface Change {
+  /** The version to replace or delete. Missing for a new recipe. */
+  previous?: { name: string; sha: string };
+  /** What to save. Missing to delete the recipe. */
+  next?: { name: string; recipe: Recipe };
+  message: string;
+}
+
+/** Creates, changes, renames or deletes a recipe in a single commit. Never overwrites other changes. */
+export const commitRecipe = async ({ previous, next, message }: Change, token: string) => {
+  const renamed = previous?.name !== next?.name;
+  const current = previous && (await readFile(previous.name, token));
+  const target = next && renamed ? await readFile(next.name, token) : undefined;
+  if (previous && current?.file?.oid !== previous.sha) {
+    throw new GitHubError(
+      'Das Rezept wurde inzwischen auf GitHub geändert, deshalb ist nichts passiert. ' +
+        'Kopiere deine Änderungen, brich ab und bearbeite die neue Version.',
+    );
+  }
+  if (target?.file) {
+    throw new GitHubError('Es gibt bereits ein Rezept mit diesem Namen. Wähle einen anderen Titel.');
+  }
+  await request(
+    `mutation ($input: CreateCommitOnBranchInput!) {
+      createCommitOnBranch(input: $input) { commit { oid } }
+    }`,
+    {
+      input: {
+        branch: { repositoryNameWithOwner: repositoryName, branchName: branch },
+        // GitHub refuses the commit if anything has changed since the first check above.
+        expectedHeadOid: (current ?? target)?.head,
+        message: { headline: message },
+        fileChanges: {
+          additions: next ? [{ path: filePath(next.name), contents: encodeBase64(stringifyRecipe(next.recipe)) }] : [],
+          deletions: previous && renamed ? [{ path: filePath(previous.name) }] : [],
+        },
+      },
+    },
+    token,
+  );
 };
 
-/** Commits the removal of the recipe, unless there is a newer version than the one with the given sha. */
-export const deleteRecipe = async (name: string, sha: string, message: string, token: string) => {
-  const body: DeleteRequest = { message, sha };
-  await request(name, token, { method: 'DELETE', body: JSON.stringify(body) });
+const filePath = (name: string): string => `recipes/${name}.json`;
+
+interface FileData {
+  repository: {
+    ref: { target: { oid: string } };
+    object: { oid: string; text: string } | null;
+  };
+}
+
+/** Reads a recipe file, if it exists, and the commit that the branch is at. */
+const readFile = async (name: string, token: string) => {
+  const { repository: data } = await request<FileData>(
+    `query ($owner: String!, $repository: String!, $branch: String!, $file: String!) {
+      repository(owner: $owner, name: $repository) {
+        ref(qualifiedName: $branch) { target { oid } }
+        object(expression: $file) { ... on Blob { oid text } }
+      }
+    }`,
+    { owner, repository, branch, file: `${branch}:${filePath(name)}` },
+    token,
+  );
+  return { head: data.ref.target.oid, file: data.object };
 };
 
-const request = async (name: string, token: string, init?: RequestInit): Promise<Response> => {
-  const url = new URL(`${name}.json`, recipesUrl);
+const request = async <Data>(query: string, variables: object, token: string): Promise<Data> => {
   let response: Response;
   try {
-    response = await fetch(url, {
-      ...init,
-      cache: 'no-store',
-      headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}` },
+    response = await fetch(apiUrl, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ query, variables }),
     });
   } catch {
     throw new GitHubError('GitHub ist nicht erreichbar.');
   }
-  if (!response.ok) throw describeError(response);
-  return response;
+  if (response.status === 401) throw new GitHubError('Das Token ist ungültig oder abgelaufen.', true);
+  if (!response.ok) throw new GitHubError(`GitHub meldet einen Fehler (${response.status}). Versuche es später wieder.`);
+  const { data, errors } = await response.json();
+  if (errors) throw describeError(errors[0]);
+  return data;
 };
 
-const describeError = ({ status, headers }: Response): GitHubError => {
-  if (status === 429 || headers.get('X-RateLimit-Remaining') === '0') {
-    return new GitHubError('Zu viele Anfragen an GitHub. Versuche es später wieder.');
-  }
-  switch (status) {
-    case 401:
-      return new GitHubError('Das Token ist ungültig oder abgelaufen.', true);
-    case 403:
+const describeError = ({ type, message }: { type?: string; message: string }): GitHubError => {
+  switch (type) {
+    case 'FORBIDDEN':
       return new GitHubError('Das Token hat keine Schreibrechte für dieses Repository.', true);
-    case 404:
-      return new GitHubError('Das Rezept wurde auf GitHub nicht gefunden, oder das Token hat keinen Zugriff darauf.', true);
-    case 409:
-      return new GitHubError(
-        'Das Rezept wurde inzwischen auf GitHub geändert, deshalb ist nichts passiert. ' +
-          'Kopiere deine Änderungen, brich ab und bearbeite die neue Version.',
-      );
-    case 422:
-      return new GitHubError('Es gibt bereits ein Rezept mit diesem Namen. Wähle einen anderen Titel.');
+    case 'STALE_DATA':
+      return new GitHubError('Auf GitHub wurde gerade etwas anderes geändert. Versuche es nochmals.');
     default:
-      return new GitHubError(`GitHub meldet einen Fehler (${status}).`);
+      return new GitHubError(`GitHub meldet einen Fehler: ${message}`);
   }
 };
 
-// The API transfers files as base64, which btoa and atob only support for bytes, not for text.
-const encodeBase64 = (text: string): string => {
-  return btoa(Array.from(new TextEncoder().encode(text), (byte) => String.fromCharCode(byte)).join(''));
-};
-
-const decodeBase64 = (base64: string): string => {
-  return new TextDecoder().decode(Uint8Array.from(atob(base64), (char) => char.charCodeAt(0)));
-};
+// Files are sent as base64, which btoa only supports for bytes, not for text.
+const encodeBase64 = (text: string): string =>
+  btoa(Array.from(new TextEncoder().encode(text), (byte) => String.fromCharCode(byte)).join(''));

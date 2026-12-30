@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { deleteRecipe, GitHubError, loadRecipe, saveRecipe } from '../github';
+import { commitRecipe, GitHubError, loadRecipe } from '../github';
 import { type Recipe as RecipeData, type RecipeFile, tidyRecipe, toFileName } from '../recipe';
 import { homePath } from '../urls';
 import { Recipe } from './Recipe';
@@ -21,6 +21,7 @@ export const RecipePage = ({ file }: { file: RecipeFile }) => {
   const [message, setMessage] = useState('');
 
   const recipe = tidyRecipe(draft);
+  const previous = name ? { name, sha: saved.sha! } : undefined;
   const editable = mode === 'edit' && !busy;
   const changed = JSON.stringify(recipe) !== JSON.stringify(saved.recipe);
 
@@ -69,20 +70,24 @@ export const RecipePage = ({ file }: { file: RecipeFile }) => {
 
   const save = () => {
     return withToken('save', async (token) => {
-      const fileName = name || toFileName(recipe.title);
-      await saveRecipe(fileName, recipe, saved.sha, describeChange(), token);
-      setName(fileName);
+      const next = { name: toFileName(recipe.title), recipe };
+      await commitRecipe({ previous, next, message: describeChange() }, token);
+      setName(next.name);
       setSaved({ ...saved, recipe });
       setDraft(recipe);
       setMode('read');
-      setMessage('Gespeichert. In etwa einer Minute ist die Änderung für alle sichtbar.');
+      setMessage(
+        next.name === name
+          ? 'Gespeichert. In etwa einer Minute ist die Änderung für alle sichtbar.'
+          : 'Gespeichert. In etwa einer Minute erscheint das Rezept unter seiner neuen Adresse in der Liste.',
+      );
       document.title = recipe.title;
     });
   };
 
   const remove = () => {
     return withToken('remove', async (token) => {
-      await deleteRecipe(name, saved.sha!, `${saved.recipe.title} löschen`, token);
+      await commitRecipe({ previous, message: `${saved.recipe.title} löschen` }, token);
       setDraft(saved.recipe);
       setMode('deleted');
       setMessage(`«${saved.recipe.title}» wurde gelöscht und verschwindet in etwa einer Minute aus der Liste.`);
