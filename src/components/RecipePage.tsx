@@ -8,7 +8,7 @@ const tokenKey = 'github-token';
 
 export function RecipePage({ file }: { file: RecipeFile }) {
   const [mode, setMode] = useState<'read' | 'edit' | 'preview'>('read');
-  /** The last known saved version. */
+  /** The last known saved version. Its sha is only current while editing, which always starts by loading. */
   const [saved, setSaved] = useState({ recipe: file.recipe, sha: '' });
   const [draft, setDraft] = useState(file.recipe);
   const [busy, setBusy] = useState(false);
@@ -53,8 +53,8 @@ export function RecipePage({ file }: { file: RecipeFile }) {
     withToken(async (token) => {
       const title = saved.recipe.title;
       const commit = recipe.title === title ? `${title} bearbeiten` : `${title} umbenennen in ${recipe.title}`;
-      const sha = await saveRecipe(file.name, recipe, saved.sha, commit, token);
-      setSaved({ recipe, sha });
+      await saveRecipe(file.name, recipe, saved.sha, commit, token);
+      setSaved({ ...saved, recipe });
       setDraft(recipe);
       setMode('read');
       setMessage('Gespeichert. In etwa einer Minute ist die Änderung für alle sichtbar.');

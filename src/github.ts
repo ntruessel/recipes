@@ -1,5 +1,10 @@
 // Reads and commits recipe files through the GitHub API, directly from the browser.
+import type { components, operations } from '@octokit/openapi-types';
 import { parseRecipe, type Recipe, stringifyRecipe } from './recipe';
+
+type File = components['schemas']['content-file'];
+type SaveRequest =
+  operations['repos/create-or-update-file-contents']['requestBody']['content']['application/json'];
 
 const owner = 'ntruessel';
 const repository = 'recipes';
@@ -31,20 +36,18 @@ export interface LoadedRecipe {
 }
 
 export async function loadRecipe(name: string, token: string): Promise<LoadedRecipe> {
-  const file = await request(name, token);
+  const response = await request(name, token);
+  const file: File = await response.json();
   return { recipe: parseRecipe(decodeBase64(file.content)), sha: file.sha };
 }
 
-/** Commits the recipe and returns the sha of the new version. */
-export async function saveRecipe(name: string, recipe: Recipe, sha: string, message: string, token: string): Promise<string> {
-  const result = await request(name, token, {
-    method: 'PUT',
-    body: JSON.stringify({ message, content: encodeBase64(stringifyRecipe(recipe)), sha }),
-  });
-  return result.content.sha;
+/** Commits the recipe, unless there is a newer version than the one with the given sha. */
+export async function saveRecipe(name: string, recipe: Recipe, sha: string, message: string, token: string) {
+  const body: SaveRequest = { message, content: encodeBase64(stringifyRecipe(recipe)), sha };
+  await request(name, token, { method: 'PUT', body: JSON.stringify(body) });
 }
 
-async function request(name: string, token: string, init?: RequestInit) {
+async function request(name: string, token: string, init?: RequestInit): Promise<Response> {
   const url = `https://api.github.com/repos/${repositoryName}/contents/recipes/${encodeURIComponent(name)}.json`;
   let response: Response;
   try {
@@ -57,7 +60,7 @@ async function request(name: string, token: string, init?: RequestInit) {
     throw new GitHubError('GitHub ist nicht erreichbar.');
   }
   if (!response.ok) throw describeError(response);
-  return response.json();
+  return response;
 }
 
 function describeError({ status, headers }: Response): GitHubError {
