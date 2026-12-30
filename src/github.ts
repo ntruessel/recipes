@@ -12,7 +12,7 @@ export const repositoryName = `${owner}/${repository}`;
 export const newTokenUrl = new URL('https://github.com/settings/personal-access-tokens/new');
 newTokenUrl.searchParams.set('name', 'Rezepte');
 newTokenUrl.searchParams.set('target_name', owner);
-newTokenUrl.searchParams.set('expires_in', '366');
+newTokenUrl.searchParams.set('expires_in', '365');
 newTokenUrl.searchParams.set('contents', 'write');
 
 export class GitHubError extends Error {
