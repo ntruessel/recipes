@@ -7,6 +7,7 @@ Recipes are JSON files in `recipes/`. The file name becomes the address: `recipe
 ## Editing online
 
 "Neues Rezept" on the list creates a recipe. Its file name comes from the title and stays the same when the title changes.
+"Rezept löschen" is in edit mode, below the recipe. Deleted recipes can be restored from the Git history.
 
 "Bearbeiten" on a recipe page asks for a GitHub token the first time. It links to GitHub's form for a
 [fine-grained token](https://github.com/settings/personal-access-tokens/new) with everything filled in except the

@@ -1,6 +1,6 @@
 // Builds the site: Vite bundles the assets, then React renders every page to an HTML file.
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { glob, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { basename, dirname } from 'node:path';
 import { build, createServer, type Rolldown } from 'vite';
 import type { RecipeFile } from './src/recipe';
 
@@ -16,12 +16,11 @@ try {
   const { renderSite } = (await vite.ssrLoadModule('/src/render.tsx')) as typeof import('./src/render');
 
   const recipes: RecipeFile[] = [];
-  for (const file of await readdir('recipes')) {
-    if (!file.endsWith('.json')) continue;
+  for await (const path of glob('recipes/*.json')) {
     try {
-      recipes.push({ name: file.slice(0, -'.json'.length), recipe: parseRecipe(await readFile(`recipes/${file}`, 'utf8')) });
+      recipes.push({ name: basename(path, '.json'), recipe: parseRecipe(await readFile(path, 'utf8')) });
     } catch (error) {
-      throw new Error(`recipes/${file}: ${(error as Error).message}`);
+      throw new Error(`${path}: ${(error as Error).message}`);
     }
   }
   recipes.sort((a, b) => a.recipe.title.localeCompare(b.recipe.title, 'de'));
