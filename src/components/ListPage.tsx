@@ -1,6 +1,6 @@
 import type { RecipeFile } from '../recipe';
 
-export function ListPage({ recipes }: { recipes: RecipeFile[] }) {
+export const ListPage = ({ recipes }: { recipes: RecipeFile[] }) => {
   return (
     <main>
       <h1>Rezepte</h1>
@@ -13,4 +13,4 @@ export function ListPage({ recipes }: { recipes: RecipeFile[] }) {
       </ul>
     </main>
   );
-}
+};

@@ -8,7 +8,7 @@ interface Props {
   onChange?: (recipe: RecipeData) => void;
 }
 
-export function Recipe({ recipe, onChange }: Props) {
+export const Recipe = ({ recipe, onChange }: Props) => {
   return (
     <article>
       <h1>
@@ -33,4 +33,4 @@ export function Recipe({ recipe, onChange }: Props) {
       />
     </article>
   );
-}
+};

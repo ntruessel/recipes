@@ -13,24 +13,25 @@ interface Props {
 }
 
 /** A titled list of texts. Shows nothing if there are none, unless it is editable. */
-export function TextList({ title, entryLabel, entries, ordered = false, onChange }: Props) {
+export const TextList = ({ title, entryLabel, entries, ordered = false, onChange }: Props) => {
   const section = useRef<HTMLElement>(null);
 
   if (entries.length === 0 && !onChange) return null;
 
-  // Line breaks, typed or pasted, split an entry into several.
-  const edit = onChange && ((index: number, value: string, cursor: number) => {
-    flushSync(() => onChange(rows.toSpliced(index, 1, ...value.split('\n'))));
+  const rows = entries.length === 0 ? [''] : entries;
+  const List = ordered ? 'ol' : 'ul';
+
+  /** Line breaks, typed or pasted, split an entry into several. */
+  const edit = (index: number, value: string, cursor: number) => {
+    flushSync(() => onChange?.(rows.toSpliced(index, 1, ...value.split('\n'))));
     if (!value.includes('\n')) return;
     const beforeCursor = value.slice(0, cursor).split('\n');
     const input = section.current!.querySelectorAll('textarea')[index + beforeCursor.length - 1];
     const position = beforeCursor.at(-1)!.length;
     input.focus();
     input.setSelectionRange(position, position);
-  });
+  };
 
-  const rows = entries.length === 0 ? [''] : entries;
-  const List = ordered ? 'ol' : 'ul';
   return (
     <section ref={section}>
       <h2>{title}</h2>
@@ -40,11 +41,11 @@ export function TextList({ title, entryLabel, entries, ordered = false, onChange
             <EditableText
               value={entry}
               label={`${entryLabel} ${i + 1}`}
-              onChange={edit && ((value, cursor) => edit(i, value, cursor))}
+              onChange={onChange && ((value, cursor) => edit(i, value, cursor))}
             />
           </li>
         ))}
       </List>
     </section>
   );
-}
+};

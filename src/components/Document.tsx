@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { Recipe } from '../recipe';
+import type { RecipeFile } from '../recipe';
 
 export interface Assets {
   stylesheet: string;
@@ -10,12 +10,12 @@ interface Props {
   title: string;
   assets: Assets;
   /** Handed to the client script. Pages without a recipe need no script. */
-  recipe?: Recipe;
+  file?: RecipeFile;
   children: ReactNode;
 }
 
 /** The HTML document around every page. */
-export function Document({ title, assets, recipe, children }: Props) {
+export const Document = ({ title, assets, file, children }: Props) => {
   return (
     <html lang="de">
       <head>
@@ -26,11 +26,11 @@ export function Document({ title, assets, recipe, children }: Props) {
         <link rel="stylesheet" href={import.meta.env.BASE_URL + assets.stylesheet} />
       </head>
       <body>
-        <div id="root" data-recipe={recipe && JSON.stringify(recipe)}>
+        <div id="root" data-recipe={file && JSON.stringify(file)}>
           {children}
         </div>
-        {recipe && <script type="module" src={import.meta.env.BASE_URL + assets.script} />}
+        {file && <script type="module" src={import.meta.env.BASE_URL + assets.script} />}
       </body>
     </html>
   );
-}
+};

@@ -5,7 +5,7 @@ import { RecipePage } from './components/RecipePage';
 import type { RecipeFile } from './recipe';
 
 /** Renders every page of the site, as path → HTML. */
-export function renderSite(recipes: RecipeFile[], assets: Assets): Record<string, string> {
+export const renderSite = (recipes: RecipeFile[], assets: Assets): Record<string, string> => {
   const pages = {
     'index.html': (
       <Document title="Rezepte" assets={assets}>
@@ -13,10 +13,10 @@ export function renderSite(recipes: RecipeFile[], assets: Assets): Record<string
       </Document>
     ),
     ...Object.fromEntries(
-      recipes.map(({ name, recipe }) => [
-        `rezept/${name}/index.html`,
-        <Document title={recipe.title} assets={assets} recipe={recipe}>
-          <RecipePage recipe={recipe} />
+      recipes.map((file) => [
+        `rezept/${file.name}/index.html`,
+        <Document title={file.recipe.title} assets={assets} file={file}>
+          <RecipePage file={file} />
         </Document>,
       ]),
     ),
@@ -24,4 +24,4 @@ export function renderSite(recipes: RecipeFile[], assets: Assets): Record<string
   return Object.fromEntries(
     Object.entries(pages).map(([path, page]) => [path, `<!doctype html>${renderToString(page)}`]),
   );
-}
+};
