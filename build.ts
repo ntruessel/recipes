@@ -1,26 +1,31 @@
-// Builds the site: Vite bundles the assets, then every page is rendered to an HTML file.
+// Builds the site: Vite bundles the assets, then React renders every page to an HTML file.
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
-import { build, createServer } from 'vite';
+import { dirname } from 'node:path';
+import { build, createServer, type Rolldown } from 'vite';
+import type { RecipeFile } from './src/recipe';
 
-await build();
-const template = await readFile('dist/index.html', 'utf8');
-
-const files: Record<string, string> = {};
-for (const file of await readdir('recipes')) {
-  if (file.endsWith('.yaml')) {
-    files[file.slice(0, -'.yaml'.length)] = await readFile(`recipes/${file}`, 'utf8');
-  }
-}
+const { output } = (await build()) as Rolldown.RolldownOutput;
+const stylesheet = output.find((file) => file.fileName.endsWith('.css'))!.fileName;
 
 const vite = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom' });
 try {
-  const { renderPages } = (await vite.ssrLoadModule('/src/pages.tsx')) as typeof import('./src/pages');
-  for (const page of renderPages(files)) {
-    const html = template
-      .replace(/<title>.*<\/title>/, () => page.title)
-      .replace('<div id="root"></div>', () => `<div id="root">${page.body}</div>`);
-    await mkdir(`dist/${page.path}`, { recursive: true });
-    await writeFile(`dist/${page.path}index.html`, html);
+  const { parseRecipe } = (await vite.ssrLoadModule('/src/recipe.ts')) as typeof import('./src/recipe');
+  const { renderSite } = (await vite.ssrLoadModule('/src/render.tsx')) as typeof import('./src/render');
+
+  const recipes: RecipeFile[] = [];
+  for (const file of await readdir('recipes')) {
+    if (!file.endsWith('.yaml')) continue;
+    try {
+      recipes.push({ name: file.slice(0, -'.yaml'.length), recipe: parseRecipe(await readFile(`recipes/${file}`, 'utf8')) });
+    } catch (error) {
+      throw new Error(`recipes/${file}: ${(error as Error).message}`);
+    }
+  }
+  recipes.sort((a, b) => a.recipe.title.localeCompare(b.recipe.title, 'de'));
+
+  for (const [path, html] of Object.entries(renderSite(recipes, stylesheet))) {
+    await mkdir(dirname(`dist/${path}`), { recursive: true });
+    await writeFile(`dist/${path}`, html);
   }
 } finally {
   await vite.close();

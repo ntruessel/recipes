@@ -6,6 +6,12 @@ export interface Recipe {
   steps: string[];
 }
 
+export interface RecipeFile {
+  /** File name without extension. */
+  name: string;
+  recipe: Recipe;
+}
+
 export function parseRecipe(yaml: string): Recipe {
   const data = parse(yaml);
   if (typeof data?.title !== 'string' || !data.title.trim()) throw new Error('Titel fehlt.');
