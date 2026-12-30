@@ -37,8 +37,8 @@ export const TokenDialog = ({ error, onSubmit, onCancel }: Props) => {
           </a>
         </p>
         <p>
-          Wähle dort unter «Repository access» nur <strong>{repositoryName}</strong>. Der Rest ist ausgefüllt. Das Token
-          bleibt in diesem Browser gespeichert.
+          Ändere dort «All repositories» zu <strong>«Only select repositories»</strong> und wähle{' '}
+          <strong>{repositoryName}</strong>. Der Rest ist ausgefüllt. Das Token bleibt in diesem Browser gespeichert.
         </p>
         <label>
           Token
