@@ -1,5 +1,5 @@
 import { newRecipePath, recipePath } from '../urls';
-import { useDeployment } from '../useDeployment';
+import type { Deployment } from '../useDeployment';
 import { Notice } from './Notice';
 
 export interface ListEntry {
@@ -7,8 +7,7 @@ export interface ListEntry {
   title: string;
 }
 
-export const ListPage = ({ recipes }: { recipes: ListEntry[] }) => {
-  const { deploymentMessage, closeDeploymentMessage } = useDeployment(true);
+export const ListPage = ({ recipes, deployment }: { recipes: ListEntry[]; deployment: Deployment }) => {
   return (
     <main>
       <h1>Rezepte</h1>
@@ -23,7 +22,7 @@ export const ListPage = ({ recipes }: { recipes: ListEntry[] }) => {
         </li>
       </ul>
       <div className="bar">
-        <Notice message={deploymentMessage} onClose={closeDeploymentMessage} />
+        <Notice message={deployment.message} onClose={deployment.closeMessage} />
       </div>
     </main>
   );

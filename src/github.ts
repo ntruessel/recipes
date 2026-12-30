@@ -89,39 +89,30 @@ const runsUrl = new URL(`https://api.github.com/repos/${repositoryName}/actions/
 // Deploying takes about half a minute.
 const firstCheck = 15_000;
 const checkInterval = 5_000;
-const patience = 180_000;
-
-export type DeploymentResult = 'live' | 'failed' | 'unknown';
+const maxChecks = 30;
 
 /**
- * Waits until the site with this commit is live or its deployment has failed.
- * The token only raises GitHub's request limit: the status is public.
+ * Waits until the site with this commit is live (true) or its deployment has failed (false).
+ * Undefined if that can't be found out. The token is only sent for GitHub's higher request limit: the status is public.
  */
-export const waitForDeployment = async (
-  commit: string,
-  savedAt: number,
-  token: string | null,
-  signal: AbortSignal,
-): Promise<DeploymentResult> => {
+export const waitForDeployment = async (commit: string, token: string): Promise<boolean | undefined> => {
   const url = new URL(runsUrl);
   url.searchParams.set('head_sha', commit);
-  const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
-  await pause(savedAt + firstCheck - Date.now());
-  while (!signal.aborted) {
+  await pause(firstCheck);
+  for (let check = 0; check < maxChecks; check++) {
     try {
-      const response = await fetch(url, { cache: 'no-store', headers, signal });
-      if (!response.ok) return 'unknown';
+      const response = await fetch(url, { cache: 'no-store', headers: { Authorization: `Bearer ${token}` } });
+      if (!response.ok) return undefined;
       const { workflow_runs: [run] } = await response.json();
-      if (run?.conclusion === 'success') return 'live';
+      if (run?.conclusion === 'success') return true;
       // A run is cancelled when a newer change is waiting, which then includes this one.
-      if (run?.status === 'completed') return run.conclusion === 'cancelled' ? 'unknown' : 'failed';
+      if (run?.status === 'completed') return run.conclusion === 'cancelled' ? undefined : false;
     } catch {
       // Offline for a moment, perhaps. The next check may work.
     }
-    if (Date.now() > savedAt + patience) break;
     await pause(checkInterval);
   }
-  return 'unknown';
+  return undefined;
 };
 
 const pause = (duration: number) => new Promise((resolve) => setTimeout(resolve, duration));

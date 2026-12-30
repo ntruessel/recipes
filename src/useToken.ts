@@ -4,8 +4,6 @@ import { GitHubError } from './github';
 
 const storageKey = 'github-token';
 
-export const getToken = (): string | null => localStorage.getItem(storageKey);
-
 type Task = (token: string) => Promise<void>;
 
 /** Runs tasks that need the GitHub token, and asks for one if it is missing or rejected. */
@@ -18,7 +16,7 @@ export const useToken = (setMessage: (message?: Message) => void) => {
   const runWithToken = async (task: Task, inBackground = false) => {
     const retry = () => runWithToken(task, inBackground);
     setMessage(undefined);
-    const token = getToken();
+    const token = localStorage.getItem(storageKey);
     if (!token) return setQuestion({ retry });
     if (!inBackground) setBusy(true);
     try {

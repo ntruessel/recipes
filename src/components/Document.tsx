@@ -1,5 +1,5 @@
 import { assetPath } from '../urls';
-import { Page, type PageData } from './Page';
+import { App, type PageData } from './App';
 
 export interface Assets {
   stylesheet: string;
@@ -14,13 +14,13 @@ interface Props {
 }
 
 // Limits what the page may do, mainly to protect the GitHub token kept in the browser:
-// only our own files are loaded, and only the GitHub API is contacted.
+// only our own files are loaded, and besides them only the GitHub API is contacted.
 const contentSecurityPolicy = [
   "default-src 'none'",
   "script-src 'self'",
   "style-src 'self'",
   "img-src 'self'",
-  'connect-src https://api.github.com',
+  "connect-src 'self' https://api.github.com",
   "manifest-src 'self'",
   "worker-src 'self'",
   "base-uri 'none'",
@@ -46,7 +46,7 @@ export const Document = ({ title, assets, data }: Props) => {
       </head>
       <body>
         <div id="root" data-page={JSON.stringify(data)}>
-          <Page data={data} />
+          <App initialData={data} />
         </div>
         <script type="module" src={assetPath(assets.script)} />
       </body>

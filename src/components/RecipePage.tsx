@@ -1,14 +1,25 @@
 import { useEffect, useState } from 'react';
 import { checkToken, commitRecipe, loadRecipe } from '../github';
 import { checkName, type Recipe as RecipeData, type RecipeFile, tidyRecipe, toFileName } from '../recipe';
-import { homePath, recipePath } from '../urls';
-import { useDeployment } from '../useDeployment';
+import { homePath, newRecipePath, recipePath } from '../urls';
+import type { Deployment } from '../useDeployment';
 import { useToken } from '../useToken';
 import { type Message, Notice } from './Notice';
 import { Recipe } from './Recipe';
 import { TokenDialog } from './TokenDialog';
 
-export const RecipePage = ({ file }: { file: RecipeFile }) => {
+/** Whether the page can be left or replaced without interrupting anything, or even losing changes. */
+export type Activity = 'reading' | 'editing' | 'unsaved';
+
+interface Props {
+  file: RecipeFile;
+  deployment: Deployment;
+  onActivity: (activity: Activity) => void;
+}
+
+export const RecipePage = ({ file, deployment, onActivity }: Props) => {
+  /** The address of this page, which stays the same when the recipe is renamed. */
+  const path = file.name ? recipePath(file.name) : newRecipePath;
   const [name, setName] = useState(file.name);
   const [mode, setMode] = useState<'read' | 'edit' | 'preview' | 'deleted'>(file.name ? 'read' : 'edit');
   /** The last known saved version. Its sha is only current while editing, which always starts by loading. */
@@ -16,14 +27,22 @@ export const RecipePage = ({ file }: { file: RecipeFile }) => {
   const [draft, setDraft] = useState(file.recipe);
   const [message, setMessage] = useState<Message>();
   const { busy, runWithToken, forgetToken, tokenDialog } = useToken(setMessage);
-  // Reloading must not interrupt editing.
-  const idle = (mode === 'read' || mode === 'deleted') && !busy && !tokenDialog;
-  const { deploymentMessage, closeDeploymentMessage, followDeployment } = useDeployment(idle);
 
   const recipe = tidyRecipe(draft);
   const previous = name ? { name, sha: saved.sha! } : undefined;
   const editable = mode === 'edit' && !busy;
   const changed = JSON.stringify(recipe) !== JSON.stringify(saved.recipe);
+  const reading = (mode === 'read' || mode === 'deleted') && !busy && !tokenDialog;
+  const activity = changed ? 'unsaved' : reading ? 'reading' : 'editing';
+
+  useEffect(() => {
+    onActivity(activity);
+    return () => onActivity('reading');
+  }, [activity]);
+
+  useEffect(() => {
+    if (saved.recipe.title) document.title = saved.recipe.title;
+  }, [saved]);
 
   useEffect(() => {
     // New recipes are in edit mode from the start. A missing or expired token should show up before writing one.
@@ -61,11 +80,8 @@ export const RecipePage = ({ file }: { file: RecipeFile }) => {
       setSaved({ ...saved, recipe });
       setDraft(recipe);
       setMode('read');
-      document.title = recipe.title;
-      followDeployment({
-        commit,
-        nextPath: recipePath(next.name),
-        ...(next.name === name
+      const messages =
+        next.name === name
           ? {
               pending: 'Gespeichert. In etwa einer Minute ist die Änderung für alle sichtbar.',
               live: 'Gespeichert. Die Änderung ist jetzt für alle sichtbar.',
@@ -73,8 +89,8 @@ export const RecipePage = ({ file }: { file: RecipeFile }) => {
           : {
               pending: 'Gespeichert. In etwa einer Minute erscheint das Rezept unter seiner neuen Adresse in der Liste.',
               live: 'Gespeichert. Das Rezept ist jetzt unter seiner neuen Adresse in der Liste.',
-            }),
-      });
+            };
+      deployment.follow({ commit, path, nextPath: recipePath(next.name), ...messages }, token);
     });
   };
 
@@ -84,12 +100,16 @@ export const RecipePage = ({ file }: { file: RecipeFile }) => {
       const commit = await commitRecipe({ previous, message: `${saved.recipe.title} löschen` }, token);
       setDraft(saved.recipe);
       setMode('deleted');
-      followDeployment({
-        commit,
-        nextPath: homePath,
-        pending: `«${saved.recipe.title}» wurde gelöscht und verschwindet in etwa einer Minute aus der Liste.`,
-        live: `«${saved.recipe.title}» wurde gelöscht und ist nicht mehr in der Liste.`,
-      });
+      deployment.follow(
+        {
+          commit,
+          path,
+          nextPath: homePath,
+          pending: `«${saved.recipe.title}» wurde gelöscht und verschwindet in etwa einer Minute aus der Liste.`,
+          live: `«${saved.recipe.title}» wurde gelöscht und ist nicht mehr in der Liste.`,
+        },
+        token,
+      );
     });
   };
 
@@ -117,8 +137,8 @@ export const RecipePage = ({ file }: { file: RecipeFile }) => {
       )}
       <div className="bar">
         <Notice
-          message={message ?? deploymentMessage}
-          onClose={message ? () => setMessage(undefined) : closeDeploymentMessage}
+          message={message ?? deployment.message}
+          onClose={message ? () => setMessage(undefined) : deployment.closeMessage}
         />
         {(mode === 'edit' || mode === 'preview') && (
           <div className="buttons toolbar">

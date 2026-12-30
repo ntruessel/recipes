@@ -25,8 +25,9 @@ const removeOldVersions = async () => {
 
 const respond = async (request: Request): Promise<Response> => {
   const stored = await caches.match(request);
+  const isPage = new URL(request.url).pathname.endsWith('/');
   // Scripts and styles have a new name in every version, so a stored copy is always the right one.
-  if (stored && request.mode !== 'navigate') return stored;
+  if (stored && !isPage) return stored;
 
   // For pages, prefer the newest version, unless we are offline or on a slow connection.
   const fresh = fetch(request, { cache: 'no-cache' });
